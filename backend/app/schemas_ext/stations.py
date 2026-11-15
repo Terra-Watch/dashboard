@@ -45,6 +45,18 @@ def ensure(db) -> None:
             ALTER TABLE resq_station_sounds ADD CONSTRAINT resq_station_sounds_kind_check CHECK (kind IN ('chainsaw','blast','fire'));
         END IF; END $$;'''))
     db.execute(text('CREATE INDEX IF NOT EXISTS resq_station_sounds_latest ON resq_station_sounds (station_id, received_at DESC)'))
+    db.execute(text('''CREATE TABLE IF NOT EXISTS resq_station_sound_summary (
+        id BIGSERIAL PRIMARY KEY,
+        station_id INTEGER NOT NULL REFERENCES resq_stations(id) ON DELETE CASCADE,
+        received_at TIMESTAMPTZ NOT NULL,
+        node_seq INTEGER NOT NULL DEFAULT 0,
+        rssi SMALLINT, snr REAL,
+        top_class TEXT NOT NULL CHECK (top_class IN ('chainsaw','blast','fire','wood','wind','background')),
+        confidence SMALLINT NOT NULL CHECK (confidence BETWEEN 0 AND 100),
+        windows SMALLINT NOT NULL CHECK (windows BETWEEN 1 AND 255),
+        UNIQUE (station_id, received_at, node_seq)
+    )'''))
+    db.execute(text('CREATE INDEX IF NOT EXISTS resq_station_sound_summary_latest ON resq_station_sound_summary (station_id, received_at DESC)'))
     db.execute(text('''CREATE TABLE IF NOT EXISTS resq_station_unknown (
         node_id INTEGER PRIMARY KEY, first_heard TIMESTAMPTZ NOT NULL DEFAULT now(), last_heard TIMESTAMPTZ NOT NULL DEFAULT now(), heard INTEGER NOT NULL DEFAULT 1
     )'''))

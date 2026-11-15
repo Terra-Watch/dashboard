@@ -90,6 +90,8 @@ function StationQuickLook({ s, onClose }: { s: Station; onClose: () => void }) {
         <button type="button" onClick={onClose} aria-label={t('map.close', 'Close')} className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-lg leading-none">×</button>
       </div>
       <Headline s={s} />
+      <p className="mt-1 text-sm text-ink-muted tabular-nums">{s.last_heard ? t('stations.last_heard_at', { at: new Date(s.last_heard).toLocaleString(), defaultValue: 'Last heard {{at}}' }) : t('stations.never', 'Never heard')}</p>
+      <p className="mt-1 text-sm text-ink-muted tabular-nums">♪ {s.heard ? t('stations.heard_summary', { cls: s.heard.class, pct: s.heard.confidence, n: s.heard.windows, at: new Date(s.heard.at).toLocaleTimeString(), defaultValue: 'Mostly heard: {{cls}} ({{pct}} %, {{n}} sound windows) at {{at}}' }) : t('stations.no_sound', 'Sound: nothing reported in the last 2 hours')}{!s.last_sound && ` · ${t('stations.no_alert', 'no chainsaw, blast or fire alert in 6 h')}`}</p>
       <div className="mt-3"><Readings s={s} /></div>
       <Link to={`/ops/stations/${s.id}`} className="mt-3 inline-block font-semibold underline">{t('stations.open_full', 'Open full history and create a check')}</Link>
     </section>

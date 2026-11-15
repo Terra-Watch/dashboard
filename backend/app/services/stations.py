@@ -34,6 +34,15 @@ def decode_sound(payload: bytes) -> dict | None:
     return {"kind": SOUND_KINDS[payload[2]], "confidence": payload[3]}
 
 
+SUMMARY_CLASSES = ("chainsaw", "blast", "fire", "wood", "wind", "background")
+
+
+def decode_sound_summary(payload: bytes) -> dict | None:
+    """What a station's classifier mostly heard in the last minutes ('B', version 1, top class 0-5, its mean probability in percent, windows classified), or None. Never an alert."""
+    if len(payload) != 5 or payload[0] != 0x42 or payload[1] != 1 or payload[2] >= len(SUMMARY_CLASSES) or payload[3] > 100 or payload[4] == 0: return None
+    return {"top_class": SUMMARY_CLASSES[payload[2]], "confidence": payload[3], "windows": payload[4]}
+
+
 def decode_position(payload: bytes) -> dict | None:
     """A station's own position ('P', version 1, latitude and longitude as int32 micro-degrees, little-endian), or None when it is not one or is not a place on Earth."""
     if len(payload) != 10 or payload[0] != 0x50 or payload[1] != 1: return None

@@ -8,6 +8,7 @@ export type Station = {
   temp_c: number | null; humidity_pct: number | null; pm25: number | null; pm10: number | null; battery_mv: number | null;
   rssi: number | null; snr: number | null; hops: number | null; pm25_normal: number | null; pm25_vs_normal: number | null;
   last_sound: { kind: SoundKind; confidence: number; age_s: number } | null;
+  heard: { class: 'chainsaw' | 'blast' | 'fire' | 'wood' | 'wind' | 'background'; confidence: number; windows: number; at: string } | null;
   distance_km?: number; bearing?: string;
   smoke?: 'normal' | 'rising' | 'haze' | 'damp' | 'watch' | 'unknown'; statement?: Statement;
 };

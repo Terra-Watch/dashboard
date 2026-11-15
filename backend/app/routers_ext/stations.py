@@ -64,8 +64,8 @@ async def ingest(request: Request) -> dict:
         for r in body.readings:
             at = (r.received_at or now); at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
             raw_payload = bytes.fromhex(r.payload_hex) if len(r.payload_hex) % 2 == 0 else b''
-            vals = st.decode_payload(raw_payload); sound = None if vals else st.decode_sound(raw_payload); pos = None if vals or sound else st.decode_position(raw_payload)
-            if (vals is None and sound is None and pos is None) or at > now + timedelta(minutes=5) or at < now - timedelta(days=7): out['invalid'] += 1; continue
+            vals = st.decode_payload(raw_payload); sound = None if vals else st.decode_sound(raw_payload); summ = None if vals or sound else st.decode_sound_summary(raw_payload); pos = None if vals or sound or summ else st.decode_position(raw_payload)
+            if (vals is None and sound is None and summ is None and pos is None) or at > now + timedelta(minutes=5) or at < now - timedelta(days=7): out['invalid'] += 1; continue
             sid = ids.get(r.node_id)
             if sid is None or not sid[1]:
                 db.execute(text('''INSERT INTO resq_station_unknown (node_id,reported_lat,reported_lon,reported_at) VALUES (:n,:la,:lo,CASE WHEN CAST(:la AS float) IS NULL THEN NULL ELSE now() END)
@@ -73,6 +73,10 @@ async def ingest(request: Request) -> dict:
                     reported_lat=COALESCE(CAST(:la AS float), resq_station_unknown.reported_lat), reported_lon=COALESCE(CAST(:lo AS float), resq_station_unknown.reported_lon),
                     reported_at=CASE WHEN CAST(:la AS float) IS NULL THEN resq_station_unknown.reported_at ELSE now() END'''), {'n': r.node_id, 'la': pos and pos['latitude'], 'lo': pos and pos['longitude']})
                 out['unknown_node'] += 1; continue
+            if summ:
+                res = db.execute(text('''INSERT INTO resq_station_sound_summary (station_id,received_at,node_seq,rssi,snr,top_class,confidence,windows) VALUES (:s,:at,:seq,:rssi,:snr,:k,:c,:w) ON CONFLICT DO NOTHING'''),
+                                 {'s': sid[0], 'at': at, 'seq': r.seq, 'rssi': r.rssi, 'snr': r.snr, 'k': summ['top_class'], 'c': summ['confidence'], 'w': summ['windows']})
+                out['duplicate' if res.rowcount == 0 else 'stored'] += 1; continue
             if pos:
                 res = db.execute(text('UPDATE resq_stations SET reported_lat=:la, reported_lon=:lo, reported_at=:at WHERE id=:s AND (reported_at IS NULL OR reported_at < :at)'), {'la': pos['latitude'], 'lo': pos['longitude'], 'at': at, 's': sid[0]})
                 out['stored'] += 1; continue
@@ -113,7 +117,7 @@ def _sound_alert(station_id: int, sound: dict) -> None:
 
 
 _LIST = '''SELECT s.id,s.node_id,s.name,s.latitude,s.longitude,s.state,s.community_id,s.kind,s.expected_interval_s,s.installed_at,s.notes,s.reported_lat,s.reported_lon,s.reported_at,
-       l.received_at AS last_heard,ls.kind AS sound_kind,ls.confidence AS sound_confidence,ls.received_at AS sound_at,l.temp_c,l.humidity_pct,l.pm25,l.pm10,l.battery_mv,l.rssi,l.snr,l.hops,l.flags,b.base AS pm25_normal,h.held AS held_min,rs.recent AS sounds_recent
+       l.received_at AS last_heard,ls.kind AS sound_kind,ls.confidence AS sound_confidence,ls.received_at AS sound_at,l.temp_c,l.humidity_pct,l.pm25,l.pm10,l.battery_mv,l.rssi,l.snr,l.hops,l.flags,b.base AS pm25_normal,h.held AS held_min,rs.recent AS sounds_recent,sm.top_class AS heard_class,sm.confidence AS heard_confidence,sm.windows AS heard_windows,sm.received_at AS heard_at
   FROM resq_stations s
   LEFT JOIN LATERAL (SELECT * FROM resq_station_readings r WHERE r.station_id=s.id ORDER BY r.received_at DESC LIMIT 1) l ON TRUE
   LEFT JOIN LATERAL (SELECT kind,confidence,received_at FROM resq_station_sounds x WHERE x.station_id=s.id AND x.received_at >= now() - interval '6 hours' ORDER BY x.received_at DESC LIMIT 1) ls ON TRUE
@@ -122,6 +126,7 @@ _LIST = '''SELECT s.id,s.node_id,s.name,s.latitude,s.longitude,s.state,s.communi
           AND ((extract(hour FROM r.received_at)::int - extract(hour FROM now())::int + 24) % 24) IN (0,1,23)) b ON TRUE
   LEFT JOIN LATERAL (SELECT COALESCE(extract(epoch FROM now() - max(received_at))/60, 180) AS held FROM resq_station_readings r
         WHERE r.station_id=s.id AND r.pm25 IS NOT NULL AND r.received_at >= now() - interval '3 hours' AND r.pm25 < 2 * COALESCE(b.base, 1e9)) h ON TRUE
+  LEFT JOIN LATERAL (SELECT top_class,confidence,windows,received_at FROM resq_station_sound_summary y WHERE y.station_id=s.id AND y.received_at >= now() - interval '2 hours' ORDER BY y.received_at DESC LIMIT 1) sm ON TRUE
   LEFT JOIN LATERAL (SELECT json_agg(json_build_object('k', kind, 'a', round((extract(epoch FROM now() - received_at)/60)::numeric, 1)) ORDER BY received_at DESC) AS recent FROM resq_station_sounds x
         WHERE x.station_id=s.id AND x.received_at >= now() - interval '2 hours') rs ON TRUE
  WHERE s.active AND ({clause})'''
@@ -136,6 +141,8 @@ def _shape(r, lat=None, lon=None) -> dict:
     d['pm25_vs_normal'] = round(d['pm25'] / base, 2) if d['pm25'] is not None and base and base >= 1 else None
     sk, sc, sa = d.pop('sound_kind', None), d.pop('sound_confidence', None), d.pop('sound_at', None)
     d['last_sound'] = {'kind': sk, 'confidence': sc, 'age_s': int((now - sa).total_seconds())} if sk else None
+    hc, hp, hw, ha = d.pop('heard_class', None), d.pop('heard_confidence', None), d.pop('heard_windows', None), d.pop('heard_at', None)
+    d['heard'] = {'class': hc, 'confidence': hp, 'windows': hw, 'at': ha.isoformat()} if hc else None
     rl, rn, ra = d.pop('reported_lat'), d.pop('reported_lon'), d.pop('reported_at')
     d['reported'] = {'latitude': rl, 'longitude': rn, 'at': ra.isoformat(), 'offset_km': round(st.distance_km(rl, rn, d['latitude'], d['longitude']), 2)} if rl is not None and ra else None
     for k in ('last_heard', 'installed_at'): d[k] = d[k].isoformat() if d[k] else None

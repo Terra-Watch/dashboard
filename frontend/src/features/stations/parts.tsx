@@ -18,7 +18,7 @@ export function Readings({ s }: { s: Station }) {
   const { t } = useTranslation();
   const high = s.pm25_vs_normal !== null && s.pm25_vs_normal >= 2 && s.status === 'online';
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
       <Tile label={t('stations.pm25', 'PM2.5 (smoke particles)')} value={fmt(s.pm25, 0, ' µg/m³')} tone={high ? 'high' : undefined}
         sub={s.pm25_vs_normal !== null ? t('stations.vs_normal', { x: s.pm25_vs_normal.toFixed(1), normal: fmt(s.pm25_normal, 0), defaultValue: '{{x}}× this station\'s normal (about {{normal}})' }) : t('stations.no_normal', 'No normal yet for this station')} />
       <Tile label={t('stations.pm10', 'PM10')} value={fmt(s.pm10, 0, ' µg/m³')} />
