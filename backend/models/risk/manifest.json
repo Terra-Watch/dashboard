@@ -1,0 +1,47 @@
+{
+ "model_id": "xgboost-nextday-forest",
+ "model_version": "2026-11",
+ "mode": "replay",
+ "states": [
+  "AP",
+  "AR",
+  "AS",
+  "CG",
+  "HP",
+  "JH",
+  "KA",
+  "MH",
+  "MN",
+  "MP",
+  "MZ",
+  "OD",
+  "SK",
+  "TN",
+  "TR",
+  "TS",
+  "UK"
+ ],
+ "bands": [
+  {
+   "name": "Very high",
+   "top_share": 0.01
+  },
+  {
+   "name": "High",
+   "top_share": 0.05
+  },
+  {
+   "name": "Moderate",
+   "top_share": 0.15
+  },
+  {
+   "name": "Low",
+   "top_share": 1.0
+  }
+ ],
+ "replay_files": [
+  "replay_2025.npz"
+ ],
+ "score_column": "score",
+ "note": "the final study's five-seed mean on the 2025 test year, replayed; forecast day = the day the fire is detected"
+}

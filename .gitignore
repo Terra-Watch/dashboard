@@ -7,7 +7,8 @@ __pycache__/
 !.env.example
 backend/.dev-credentials
 backend/runtime_data/
-backend/models/
+backend/models/*
+!backend/models/risk/
 *.tsbuildinfo
 .DS_Store
 frontend/test-results/
