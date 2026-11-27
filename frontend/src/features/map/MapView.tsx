@@ -22,11 +22,12 @@ function ensureProtocol() {
 }
 
 const POINTS = 'tw-points', POINTS_SEL = 'tw-points-selected', POLY = 'tw-polygons', RISK = 'tw-risk';
-const LINES = 'tw-lines', IMAGE = 'tw-image', TERRAIN = 'tw-terrain';
+const LINES = 'tw-lines', IMAGE = 'tw-image', TERRAIN = 'tw-terrain', TILED_IMAGE = 'tw-tiled-image', DEM = 'tw-dem';
 const LINE_TONES = ['road', 'water', 'draft', 'fireline'] as const;
 type Quad = [[number, number], [number, number], [number, number], [number, number]];
 /** A georeferenced picture drawn under the symbols (used by the what-if page for the burned area). Corner order: top-left, top-right, bottom-right, bottom-left. */
 export type MapImageOverlay = { url: string; coordinates: Quad; opacity?: number };
+export type MapTileOverlay = { url: string; attribution: string; opacity?: number };
 /** A line drawn under the symbols. Tones: road, water, draft (being drawn) and fireline (a drawn fire line). */
 export type MapLine = { id: string; coords: Array<[number, number]>; tone: (typeof LINE_TONES)[number] };
 type MapLibreMapInstance = InstanceType<typeof maplibregl.Map>;
@@ -156,6 +157,8 @@ export type MapViewProps = {
   selectedId?: string | null; onSelect?: (id: string | null) => void;
   onMapClick?: (lat: number, lon: number) => void;
   bounds?: [[number, number], [number, number]] | null;
+  /** Refit only when this key changes; omitted callers keep the existing bounds-change behavior. */
+  fitBoundsKey?: string;
   center?: [number, number]; zoom?: number;
   className?: string; children?: ReactNode;
   basemapStyle?: object | null;
@@ -166,24 +169,30 @@ export type MapViewProps = {
   doubleClickZoom?: boolean;
   /** A picture drawn under the basemap labels (hillshade and land-cover tint). */
   terrainOverlay?: MapImageOverlay | null;
+  /** Dated imagery tiles, kept below operational overlays and symbols. */
+  tileOverlay?: MapTileOverlay | null;
+  /** Draw real terrain and pitch the camera for an oblique view. */
+  terrain3D?: boolean;
   /** Replaces some map colours (labels, symbols, lines) for a dark view whatever the page theme is. */
   colorsOverride?: Partial<MapColors>;
+  onTileOverlayError?: () => void;
 };
 
 /** The one map. MapLibre GL, self-hosted PMTiles basemap, fonts and icons from this site (no third-party requests). */
-export function MapView({ label, points = [], polygons = [], riskCells = [], selectedId = null, onSelect, onMapClick, bounds, center = [84.5, 21], zoom = 6, className = 'h-[60vh] min-h-80', children, basemapStyle: externalBasemapStyle, imageOverlay = null, lines, onMapReady, onMapDoubleClick, doubleClickZoom = true, terrainOverlay = null, colorsOverride }: MapViewProps) {
+export function MapView({ label, points = [], polygons = [], riskCells = [], selectedId = null, onSelect, onMapClick, bounds, fitBoundsKey, center = [84.5, 21], zoom = 6, className = 'h-[60vh] min-h-80', children, basemapStyle: externalBasemapStyle, imageOverlay = null, lines, onMapReady, onMapDoubleClick, doubleClickZoom = true, terrainOverlay = null, tileOverlay = null, terrain3D, colorsOverride, onTileOverlayError }: MapViewProps) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const colorsRef = useRef<MapColors | null>(null);
-  const handlers = useRef({ onSelect, onMapClick, onMapDoubleClick, onMapReady });
-  handlers.current = { onSelect, onMapClick, onMapDoubleClick, onMapReady };
+  const handlers = useRef({ onSelect, onMapClick, onMapDoubleClick, onMapReady, onTileOverlayError });
+  handlers.current = { onSelect, onMapClick, onMapDoubleClick, onMapReady, onTileOverlayError };
   const [ready, setReady] = useState(false);
   /** Counts style rebuilds; every effect that fills the map depends on it so data is put back after a restyle. */
   const [epoch, setEpoch] = useState(0);
   const overrideRef = useRef(colorsOverride); overrideRef.current = colorsOverride;
   const externalRef = useRef(externalBasemapStyle); externalRef.current = externalBasemapStyle;
   const applied = useRef({ style: externalBasemapStyle, override: colorsOverride });
+  const lastFitBoundsKey = useRef<string | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const pointData = useMemo(() => pointsToGeoJson(points), [points]);
   const polygonData = useMemo(() => polygonsToGeoJson(polygons), [polygons]);
@@ -241,7 +250,7 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
         safeSetup();
       }
     }, 1000);
-    map.on('error', (event: { error?: { message?: string } }) => { if (/pmtiles|resq-basemap|Failed to fetch/i.test(String(event.error?.message))) setFailed(true); });
+    map.on('error', (event: { error?: { message?: string }; sourceId?: string }) => { if (/pmtiles|resq-basemap|Failed to fetch/i.test(String(event.error?.message))) setFailed(true); if (event.sourceId === TILED_IMAGE) handlers.current.onTileOverlayError?.(); });
     map.on('click', (event: ClickEvent) => {
       const hit = map.getLayer(POINTS) ? map.queryRenderedFeatures(event.point, { layers: [POINTS] })[0] : undefined;
       if (hit) handlers.current.onSelect?.(String(hit.properties?.id)); else { handlers.current.onSelect?.(null); handlers.current.onMapClick?.(event.lngLat.lat, event.lngLat.lng); }
@@ -284,6 +293,34 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
   }, [ready, epoch, terrainOverlay]);
   useEffect(() => {
     const map = mapRef.current; if (!ready || !map) return;
+    if (!map.isStyleLoaded()) return;
+    const source = map.getSource(TILED_IMAGE) as unknown as { setTiles(tiles: string[]): void } | undefined;
+    if (!tileOverlay) {
+      if (map.getLayer(TILED_IMAGE)) map.removeLayer(TILED_IMAGE);
+      if (source) map.removeSource(TILED_IMAGE);
+      return;
+    }
+    if (source) {
+      if (map.getLayer(TILED_IMAGE)) map.removeLayer(TILED_IMAGE);
+      map.removeSource(TILED_IMAGE);
+    }
+    map.addSource(TILED_IMAGE, { type: 'raster', tiles: [tileOverlay.url], tileSize: 256, attribution: tileOverlay.attribution, maxzoom: 16 });
+    const firstLabel = map.getStyle().layers.find((layer: { type: string }) => layer.type === 'symbol')?.id;
+    map.addLayer({ id: TILED_IMAGE, type: 'raster', source: TILED_IMAGE, paint: { 'raster-opacity': tileOverlay.opacity ?? 1, 'raster-fade-duration': 0 } }, firstLabel);
+  }, [ready, epoch, tileOverlay]);
+  useEffect(() => {
+    const map = mapRef.current; if (!ready || !map) return;
+    if (terrain3D === undefined) return;
+    if (!map.isStyleLoaded()) return;
+    const source = map.getSource(DEM);
+    if (terrain3D && !source) map.addSource(DEM, { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 15, encoding: 'terrarium', attribution: 'Terrain: Mapzen / AWS Open Data' });
+    map.setTerrain(terrain3D ? { source: DEM, exaggeration: 1 } : null);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.easeTo({ pitch: terrain3D ? 52 : 0, bearing: terrain3D ? -12 : 0, duration: reduceMotion ? 0 : 700 });
+    if (!terrain3D && map.getSource(DEM)) map.removeSource(DEM);
+  }, [ready, epoch, terrain3D]);
+  useEffect(() => {
+    const map = mapRef.current; if (!ready || !map) return;
     const existing = map.getSource(IMAGE) as unknown as { updateImage(o: { url: string; coordinates: Quad }): void } | undefined;
     if (!imageOverlay) { if (map.getLayer(IMAGE)) map.removeLayer(IMAGE); if (existing) map.removeSource(IMAGE); return; }
     if (existing) { existing.updateImage({ url: imageOverlay.url, coordinates: imageOverlay.coordinates }); return; }
@@ -306,8 +343,12 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
   }, [ready, externalBasemapStyle, colorsOverride]);
   useEffect(() => {
     const map = mapRef.current; if (!ready || !map || !bounds) return;
+    if (fitBoundsKey !== undefined) {
+      if (lastFitBoundsKey.current === fitBoundsKey) return;
+      lastFitBoundsKey.current = fitBoundsKey;
+    }
     map.fitBounds(bounds, { padding: 48, maxZoom: 13, animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
-  }, [ready, bounds]);
+  }, [ready, bounds, fitBoundsKey]);
 
   return (
     <div className={`relative overflow-hidden rounded-panel border border-line ${className}`}>

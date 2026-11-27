@@ -19,12 +19,13 @@ export function AppShell({ role, userName, pending = 0, onSignOut, topSlot, chil
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
+  const previousPath = useRef(pathname);
   // Destinations behind an ops setting (none at present) are listed for the Control Room only while their setting is on.
   const settings = useOpsSettings(role === 'control_room');
   const items = navFor(role, { scenario: role === 'control_room' && settings.data?.scenario_enabled === true });
   const current = activeItem(role, pathname);
   const rail = role === 'control_room';
-  const [railOpen, setRailOpen] = useState(true);
+  const [railOpen, setRailOpen] = useState(() => pathname !== '/ops/map');
   const [railHovered, setRailHovered] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const railExpanded = railOpen || railHovered;
@@ -34,6 +35,11 @@ export function AppShell({ role, userName, pending = 0, onSignOut, topSlot, chil
 
   // After each navigation move focus to the page so keyboard and screen-reader users start at the top of the new view.
   useEffect(() => { main.current?.focus({ preventScroll: true }); window.scrollTo?.(0, 0); }, [pathname]);
+  useEffect(() => {
+    if (previousPath.current !== pathname && pathname === '/ops/map') { setRailOpen(false); setRailHovered(false); }
+    else if (previousPath.current === '/ops/map' && pathname !== '/ops/map') { setRailOpen(true); setRailHovered(false); }
+    previousPath.current = pathname;
+  }, [pathname]);
 
   return (
     <div data-rq-app data-role={role} className="min-h-screen bg-canvas text-ink">
@@ -55,9 +61,9 @@ export function AppShell({ role, userName, pending = 0, onSignOut, topSlot, chil
         </div>
       </header>
 
-      <div className={rail ? 'relative' : ''}>
+      <div className={rail ? 'group relative' : ''} data-map-nav-open={rail && pathname === '/ops/map' && railExpanded ? 'true' : 'false'}>
         {rail && (
-          <nav id="control-room-sidebar" aria-label={t('app.menu')} onMouseEnter={() => setRailHovered(true)} onMouseLeave={() => setRailHovered(false)} onFocusCapture={() => setRailHovered(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setRailHovered(false); }} className={`fixed left-0 top-14 z-20 hidden flex-col border-r border-line bg-surface shadow-[2px_0_12px_rgb(15_23_42/0.04)] transition-[width] duration-[350ms] ease-out motion-reduce:transition-none md:flex md:h-[calc(100vh-3.5rem)] md:overflow-y-auto ${railExpanded ? 'w-52 min-w-52' : 'w-[4.5rem] min-w-[4.5rem]'}`}>
+          <nav id="control-room-sidebar" aria-label={t('app.menu')} onMouseEnter={() => setRailHovered(true)} onMouseLeave={() => setRailHovered(false)} onFocusCapture={() => setRailHovered(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setRailHovered(false); }} className={`fixed left-0 top-14 z-20 hidden flex-col border-r border-line bg-surface shadow-[2px_0_12px_rgb(15_23_42/0.04)] transition-[width] duration-[350ms] ease-out motion-reduce:transition-none md:flex md:h-[calc(100vh-3.5rem)] md:overflow-y-auto ${pathname === '/ops/map' && !railExpanded ? 'md:hidden' : ''} ${railExpanded ? 'w-52 min-w-52' : 'w-[4.5rem] min-w-[4.5rem]'}`}>
             <div className={`sticky top-0 z-10 flex shrink-0 items-center border-b border-line bg-surface px-3 py-2 transition-[height,opacity] duration-[250ms] ${railExpanded ? 'h-11 opacity-100' : 'h-0 overflow-hidden border-b-0 py-0 opacity-0'}`}>
               <span className="truncate text-sm font-semibold">{t('app.menu')}</span>
             </div>
@@ -74,7 +80,7 @@ export function AppShell({ role, userName, pending = 0, onSignOut, topSlot, chil
             </ul>
           </nav>
         )}
-        <main id="main" ref={main} tabIndex={-1} className={`min-w-0 px-4 pb-28 pt-6 outline-none md:px-8 md:pb-10 ${rail ? 'md:pl-[14.5rem]' : ''}`}><ErrorBoundary key={pathname}>{children}</ErrorBoundary></main>
+        <main id="main" ref={main} tabIndex={-1} className={`min-w-0 outline-none ${pathname === '/ops/map' ? 'px-0 pb-0 pt-0 md:px-0 md:pb-0' : `px-4 pb-28 pt-6 md:px-8 md:pb-10 ${rail ? 'md:pl-[14.5rem]' : ''}`}`}><ErrorBoundary key={pathname}>{children}</ErrorBoundary></main>
       </div>
 
       {mobileOverflow.length > 0 && <div aria-hidden={!mobileMoreOpen} inert={!mobileMoreOpen} data-open={mobileMoreOpen ? 'true' : 'false'} className={`rq-popover fixed inset-x-3 bottom-20 z-40 rounded-xl border border-line bg-surface p-2 shadow-[0_12px_32px_rgb(15_23_42/0.12)] md:hidden ${mobileMoreOpen ? 'rq-popover-open' : 'rq-popover-closed pointer-events-none'}`}>

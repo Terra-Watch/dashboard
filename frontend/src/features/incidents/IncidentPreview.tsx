@@ -19,7 +19,7 @@ function Thumb({ incidentId, image }: { incidentId: number; image: EvidenceImage
 }
 
 /** What staff need at a glance when they pick a report on the map: the photos, the words, and what the evidence check says. The check is advisory; a person decides. */
-type Basic = { id: number; source: string; notes: string | null; status: string; state: string | null; created_at: string; observed_at: string | null };
+type Basic = { id: number; source: string; notes: string | null; status: string; state: string | null; latitude?: number | null; longitude?: number | null; created_at: string; observed_at: string | null };
 
 export function IncidentPreview({ basic }: { basic: Basic }) {
   const incidentId = basic.id;
@@ -32,12 +32,13 @@ export function IncidentPreview({ basic }: { basic: Basic }) {
   return (
     <div className="space-y-3">
       <h2 className="text-xl">#{item.id} <RungBadge rung={rungOfStatus(item.status)} age={ageText(item.created_at)} /></h2>
-      {item.images.length > 0 && <div className="flex flex-wrap gap-2">{item.images.slice(0, 3).map(image => <Thumb key={image.id} incidentId={item.id} image={image} />)}</div>}
+      {item.images.length > 0 && <section aria-label={t('ops.preview.reported_evidence', 'Photos submitted with this report')} className="space-y-2"><div><h3 className="font-semibold">{t('ops.preview.reported_evidence', 'Photos submitted with this report')}</h3><p className="text-xs text-ink-muted">{t('ops.preview.reported_evidence_note', 'Report evidence, separate from the map imagery.')}</p></div><div className="flex flex-wrap gap-2">{item.images.slice(0, 3).map(image => <Thumb key={image.id} incidentId={item.id} image={image} />)}</div></section>}
       {query.isLoading && <p className="text-sm text-ink-muted">{t('ops.preview.loading_report', 'Loading photos and evidence check…')}</p>}
       {query.isError && <p role="alert" className="text-sm text-danger">{t('ops.preview.failed', 'Photos and the evidence check could not be loaded. Open the incident to see them.')}</p>}
       {query.data && item.images.length === 0 && <p className="text-sm text-ink-muted">{t('ops.preview.no_photo', 'No photo with this report.')}</p>}
       <p className="whitespace-pre-wrap">{item.notes || '—'}</p>
       <p className="text-sm text-ink-muted">{stateName(item.state)} · {t(`ops.preview.source_${item.source}`, item.source)} · {formatWhen(item.observed_at ?? item.created_at)}</p>
+      {item.latitude != null && item.longitude != null && <p className="font-mono text-sm text-ink-muted">{item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}</p>}
       {assessment && (
         <section className="rounded-rq border border-control bg-canvas p-3" aria-label={t('ops.preview.evidence', 'Evidence check')}>
           <h3 className="font-semibold">{t('ops.preview.evidence', 'Evidence check')}</h3>

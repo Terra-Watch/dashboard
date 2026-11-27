@@ -10,84 +10,75 @@ test.describe('Control Room map', () => {
   test.beforeEach(async ({ page }) => {
     await signedInAs(page, 'incident_commander', 'Lead Rao');
     await page.route('**/api/ops/settings', route => route.fulfill(json({ corroboration: null, exposure_radii_km: null, scenario_enabled: false })));
+    await page.route('**/api/community/list', route => route.fulfill(json({ items: [] })));
+    await page.route('**/api/inbox**', route => route.fulfill(json({ items: [] })));
+    await page.route('**/api/area-forecast/archive/dates', route => route.fulfill(json({ dates: [], latest: null, mode: 'live' })));
+    await page.route('**/api/risk/status', route => route.fulfill(json({ max_age_hours: 48, runs: {} })));
     await page.route('**/api/incidents', route => route.fulfill(json([incident(), incident({ id: 22, status: 'reported', latitude: 20.5, longitude: 85.9 }), incident({ id: 23, status: 'closed' }), incident({ id: 24, created_at: new Date(now - 30 * 3_600_000).toISOString(), latitude: 20.1, longitude: 85.5 })])));
+    await page.route('**/api/incidents/**', route => route.fulfill(json({ ...incident(), images: [] })));
+    await page.route('**/api/stations**', route => route.fulfill(json({ label: 'test', items: [] })));
     await page.route('**/api/hotspots**', route => route.fulfill(json({ items: [{ id: 1, satellite: 'VIIRS_SNPP_NRT', acq_datetime: new Date(now - 600_000).toISOString(), latitude: 20.31, longitude: 85.81, frp: 4, age_minutes: 10 }], freshness, label: 'x' })));
     await page.route('**/api/weather/context**', route => route.fulfill(json({ wind_speed_ms: 4.5, wind_dir_deg: 225, valid_time: new Date(now).toISOString(), freshness: { source: 'open-meteo', fetched_at: new Date(now).toISOString(), age_seconds: 120, stale: null } })));
+    await page.route('**/api/weather/wind-grid**', route => route.fulfill(json({ lats: [5, 38], lons: [66, 100], u: [[1, 1], [1, 1]], v: [[1, 1], [1, 1]], valid_time: new Date(now).toISOString() })));
+    await page.route('**/api/bearings**', route => route.fulfill(json({ label: 'test', wedges: [], areas: [] })));
     await page.route('**/api/notices**', route => route.fulfill(json({ items: [] })));
   });
 
-  test('demo mode shows an archived day with the fires actually detected, and hides the live items', async ({ page }) => {
+  test('map controls stay clear of map zoom buttons', async ({ page }) => {
+    await page.goto('/ops/map');
+    await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
+    await expect(page.locator('#control-room-sidebar')).toBeHidden();
+    const overlapsZoom = await page.evaluate(() => {
+      const controls = document.querySelector('[aria-label="Map controls"]')!.getBoundingClientRect();
+      const zoom = document.querySelector('.maplibregl-ctrl-top-right')!.getBoundingClientRect();
+      return controls.left < zoom.right && controls.right > zoom.left && controls.top < zoom.bottom && controls.bottom > zoom.top;
+    });
+    expect(overlapsZoom).toBe(false);
+  });
+
+  test('opening navigation keeps map overlays out of the drawer and Events rail', async ({ page }) => {
+    await page.goto('/ops/map');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const bounds = await page.evaluate(() => {
+      const drawer = document.querySelector('#control-room-sidebar')!.getBoundingClientRect();
+      const controls = document.querySelector('[aria-label="Map controls"]')!.getBoundingClientRect();
+      const events = document.querySelector('[aria-label="Events"]')!.getBoundingClientRect();
+      const imagery = document.querySelector('[data-testid="ops-imagery-control"]')!.getBoundingClientRect();
+      return { drawerRight: drawer.right, controlsLeft: controls.left, controlsRight: controls.right, eventsLeft: events.left, imageryLeft: imagery.left };
+    });
+    expect(bounds.controlsLeft).toBeGreaterThanOrEqual(bounds.drawerRight);
+    expect(bounds.controlsRight).toBeLessThanOrEqual(bounds.eventsLeft);
+    expect(bounds.imageryLeft).toBeGreaterThanOrEqual(bounds.drawerRight);
+    await page.getByRole('button', { name: 'Close menu' }).click();
+    await expect(page.locator('#control-room-sidebar')).toBeHidden();
+  });
+
+  test('archive map shows observed fire detections only and hides forecast overlays', async ({ page }) => {
     const area = (id: number, level: string, fire: boolean) => ({ id, name: `near A${id}`, state: 'OD', lat: 20.25, lon: 85.75 + (id - 40171) * 0.5, bbox: [85.5 + (id - 40171) * 0.5, 20, 86 + (id - 40171) * 0.5, 20.5], cells: 10, chance: 0.5, expected_fires: 1, usual_fires: 1, usual_chance: 0.3, level, reliable: true, fire_detected: fire });
     const day = { date: '2025-03-18', mode: 'replay', issued_at: '2025-03-17T05:00:00+00:00', levels: [], actions: [], label: '', model: {}, week_of_year: 12, areas: [area(40171, 'extreme', true), area(40172, 'none', true)]   /* ids are 0.5-degree blocks: floor(lat/0.5)*1000 + floor(lon/0.5) */, summary: { none: 1, moderate: 0, high: 0, extreme: 1 }, areas_scored: 2, scope: 'all', note: '',
       outcome: { areas_with_fire: 2, in_high_or_extreme: 1, areas_rated_high_or_extreme: 1, of_those_with_fire: 1 }, fire_cells: [[20.25, 85.75, 1.0], [20.35, 85.75, 0.55], [20.25, 86.25, 0.3]] };
     await page.route('**/api/area-forecast/archive/dates', route => route.fulfill(json({ dates: ['2025-03-18'], latest: '2025-03-18', mode: 'replay' })));
     await page.route('**/api/area-forecast/archive/2025-03-18', route => route.fulfill(json(day)));
-    await page.route('**/api/ops/settings', route => route.fulfill(json({ corroboration: null, exposure_radii_km: null, scenario_enabled: false, risk_forecast_enabled: true })));
-    const cell = (id: number, band: string, forest: number) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [85.75, 20.25 + id * 0.1] }, properties: { cell_id: id, state: 'OD', rank_percentile: 90, band, forest_frac: forest } });
-    await page.route('**/api/risk/geojson**', route => route.fulfill(json({ type: 'FeatureCollection', features: [cell(1, 'High', 1.0), cell(2, 'Low', 0.6), cell(3, 'Low', 0.25)] })));
     await page.goto('/ops/map');
     await page.getByRole('button', { name: 'Demo (archive)' }).click();
-    await expect(page.getByText(/Demo: a past day of 2025/)).toBeVisible();
-    await expect(page.getByText(/What was detected on 2025-03-18: a fire was seen by satellite in 2 areas/)).toBeVisible();
     const map = page.getByTestId('map');
     await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    const key = page.getByTestId('legend');
-    await expect(key.getByText('Fire detected')).toBeVisible(); await expect(key.getByText('Extreme (60% or more)')).toBeVisible(); await expect(key.getByText('Satellite signal')).toHaveCount(0);   // the live symbols are not in the demo key
-    await expect(page.getByText('Forecast for tomorrow')).toHaveCount(0);   // the live risk controls are hidden in the demo
-    // the forecast is drawn on the forest cells, shaded by their area's level: the two cells inside the Extreme area, none for the unrated area or for the cell outside any area
-    await expect(map).toHaveAttribute('data-polygons', '2');         // the two forest cells shaded by the Extreme area; the plain forest cells are off by default
-    await page.getByLabel('Forest cells', { exact: true }).check();
-    await expect(map).toHaveAttribute('data-polygons', '5');         // plus the three forest cells with nothing on them
-    await page.getByLabel('Forecast (model output)').uncheck(); await page.getByLabel('Fires detected').uncheck();
-    await expect(map).toHaveAttribute('data-polygons', '3');         // the forest cells stand on their own: no model output, no fire
-    await expect(key.getByText('Forest cell', { exact: true })).toBeVisible();
-    await page.getByLabel('Forecast (model output)').check(); await page.getByLabel('Fires detected').check();
-    await expect(map).toHaveAttribute('data-risk-cells', '0');       // the rank circles are off until asked for
-    await page.getByLabel('Outline the 55 km areas').check();
-    await expect(map).toHaveAttribute('data-polygons', '6');         // plus the outline of the Extreme area
-    await page.getByLabel('Outline the 55 km areas').uncheck();
-    await page.getByLabel('Rank circles (model rank)').check();
-    await expect(map).toHaveAttribute('data-risk-cells', '3');       // every forest cell of the day, shaded by the model's rank
-    await expect(key.getByText('Rank circles (model rank)')).toBeVisible();
-    await page.getByRole('combobox', { name: /Forest cells/ }).selectOption('0.5');   // forest land 50% or more drops the 0.25 cell as well as the 0.3 fire square
-    await expect(map).toHaveAttribute('data-risk-cells', '2');
-    await expect(map).toHaveAttribute('data-polygons', '4');         // two forest cells and the two shaded cells
-    await page.getByRole('combobox', { name: /Forest cells/ }).selectOption('0');
-    await expect(map).toHaveAttribute('data-points', '3');          // the three fire squares; no incident, station or live signal
-    await page.getByRole('combobox', { name: /Forest cells/ }).selectOption('0.5');        // forest land 50% or more: the 0.3 square drops out
-    await expect(map).toHaveAttribute('data-points', '2');
-    await page.getByRole('combobox', { name: /Forest cells/ }).selectOption('0.8');
-    await expect(map).toHaveAttribute('data-points', '1');
-    await page.getByRole('combobox', { name: /Forest cells/ }).selectOption('0');
-    await page.getByLabel('Compare').selectOption('hit');            // rated High or Extreme and a fire: only the first area's square
-    await expect(map).toHaveAttribute('data-points', '2');
-    await page.getByLabel('Compare').selectOption('missed');         // a fire in an area rated lower: the other square
-    await expect(map).toHaveAttribute('data-points', '1');
-    await page.getByLabel('Compare').selectOption('all');
-    await page.getByLabel('Fires detected').uncheck();
-    await expect(map).toHaveAttribute('data-points', '0');           // the forecast boxes alone; the model output can be read without the fires on top
-    await page.getByLabel('Fires detected').check();
-    await page.getByLabel('Forecast (model output)').uncheck();
-    await expect(map).toHaveAttribute('data-polygons', '3');         // the forest cells remain
-    await page.getByLabel('Forest cells', { exact: true }).uncheck();
-    await expect(map).toHaveAttribute('data-polygons', '0');         // each layer switches off on its own
+    await expect(map).toHaveAttribute('data-points', '3');
+    await expect(map).toHaveAttribute('data-polygons', '0');
+    await expect(map).toHaveAttribute('data-risk-cells', '0');
+    await expect(page.getByRole('region', { name: 'Map controls' }).getByText(/Forecast/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Live', exact: true }).click();
     await expect(map).not.toHaveAttribute('data-points', '3');
-    await expect(page.getByTestId('legend').getByText('Satellite signal')).toBeVisible();
   });
 
-  test('demo scenes: one state on one day, with what the forecast got right and wrong there', async ({ page }) => {
+  test('archive scenes filter observed fire detections by state and day', async ({ page }) => {
     const area = (id: number, level: string, fire: boolean) => ({ id, name: `near A${id}`, state: 'OD', lat: 20.25, lon: 85.75 + (id - 40171) * 0.5, bbox: [85.5 + (id - 40171) * 0.5, 20, 86 + (id - 40171) * 0.5, 20.5], cells: 10, chance: 0.5, expected_fires: 1, usual_fires: 1, usual_chance: 0.3, level, reliable: true, fire_detected: fire });
     const day = { date: '2025-03-18', mode: 'replay', issued_at: '2025-03-17T05:00:00+00:00', levels: [], actions: [], label: '', model: {}, week_of_year: 12, areas: [area(40171, 'extreme', true), area(40172, 'none', true)]   /* ids are 0.5-degree blocks: floor(lat/0.5)*1000 + floor(lon/0.5) */, summary: { none: 1, moderate: 0, high: 0, extreme: 1 }, areas_scored: 2, scope: 'all', note: '',
       outcome: { areas_with_fire: 2, in_high_or_extreme: 1, areas_rated_high_or_extreme: 1, of_those_with_fire: 1 }, fire_cells: [[20.25, 85.75, 1.0], [20.35, 85.75, 0.55], [20.25, 86.25, 0.3]] };
     await page.route('**/api/area-forecast/archive/dates', route => route.fulfill(json({ dates: ['2025-03-18'], latest: '2025-03-18', mode: 'replay', scenes: [{ id: 's1', date: '2025-03-18', state: 'OD', label: 'Odisha · 18 Mar 2025', rated: 1, fire: 2, hit: 1, missed: 1, false_alarms: 0 }, { id: 's2', date: '2025-03-18', state: 'AS', label: 'Assam · 18 Mar 2025', rated: 0, fire: 0, hit: 0, missed: 0, false_alarms: 0 }] })));
     await page.route('**/api/area-forecast/archive/2025-03-18', route => route.fulfill(json(day)));
-    await page.route('**/api/ops/settings', route => route.fulfill(json({ corroboration: null, exposure_radii_km: null, scenario_enabled: false, risk_forecast_enabled: true })));
-    const cell = (id: number, band: string, forest: number) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [85.75, 20.25 + id * 0.1] }, properties: { cell_id: id, state: 'OD', rank_percentile: 90, band, forest_frac: forest } });
-    await page.route('**/api/risk/geojson**', route => route.fulfill(json({ type: 'FeatureCollection', features: [cell(1, 'High', 1.0), cell(2, 'Low', 0.6), cell(3, 'Low', 0.25)] })));
     await page.goto('/ops/map');
     await page.getByRole('button', { name: 'Demo (archive)' }).click();
-    await expect(page.getByText(/Odisha · 18 Mar 2025: 1 areas were rated High or Extreme and 1 of them had a fire; 1 of the 2 areas with a fire were rated lower \(missed\), and 0 rated High or Extreme had no fire/)).toBeVisible();   // opens on the first scene
     const map = page.getByTestId('map');
     await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
     await expect(map).toHaveAttribute('data-points', '3');
@@ -121,8 +112,21 @@ test.describe('Control Room map', () => {
     await expect(map).toHaveAttribute('data-points', '3');
   });
 
+  test('manual map position stays fixed when changing the time range', async ({ page }) => {
+    await page.goto('/ops/map');
+    const map = page.getByTestId('map');
+    await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
+    await page.evaluate(() => (window as any).__twMap.jumpTo({ center: [86.2, 21.1], zoom: 8 }));
+    await page.getByRole('button', { name: '72 h' }).click();
+    await expect(map).toHaveAttribute('data-points', '4');
+    const center = await page.evaluate(() => { const c = (window as any).__twMap.getCenter(); return [c.lng, c.lat]; });
+    expect(center[0]).toBeCloseTo(86.2, 3);
+    expect(center[1]).toBeCloseTo(21.1, 3);
+  });
+
   test('the legend explains every symbol in words and shapes; wind and source freshness are stated', async ({ page }) => {
     await page.goto('/ops/map');
+    await page.locator('aside[aria-label="Events"] details > summary').click();
     const legend = page.getByTestId('legend');
     for (const word of ['Satellite signal', 'Report, not checked', 'Verified', 'Responding', 'Contained']) await expect(legend.getByText(word, { exact: true })).toBeVisible();
     await expect(legend.getByText('Heat seen from space. No person has checked it.')).toBeVisible();
@@ -136,18 +140,61 @@ test.describe('Control Room map', () => {
     await page.getByRole('button', { name: '24 h' }).click();                 // the default window is Today (since midnight); these fixtures are dated by hours ago
     await page.getByRole('button', { name: 'List', exact: true }).click();
     const list = page.getByTestId('map-list');
-    await expect(list.getByRole('button')).toHaveCount(3);
+    await expect(list.locator('ul > li > button')).toHaveCount(3);
     await list.getByRole('button', { name: /#21/ }).click();
     const panel = page.getByTestId('selected');
     await expect(panel.getByText('Smoke over the ridge')).toBeVisible();
-    await expect(panel.getByRole('link', { name: 'Open incident' })).toHaveAttribute('href', '/ops/incidents/21');
+    await expect(panel.getByText('20.3000, 85.8000')).toBeVisible();
+    await expect(panel.locator('a[href="/ops/incidents/21"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to events' }).click();
+    await expect(page.getByText('Events on map')).toBeVisible();
   });
 
   test('a satellite signal is described as unconfirmed', async ({ page }) => {
     await page.goto('/ops/map');
+    await page.getByRole('button', { name: '24 h' }).click();
     await page.getByRole('button', { name: 'List', exact: true }).click();
-    await page.getByTestId('map-list').getByRole('button', { name: /Satellite signal/ }).click();
+    const signal = page.getByTestId('map-list').getByRole('button', { name: /Satellite signal/ });
+    await expect(signal).toBeVisible();
+    await signal.click();
     await expect(page.getByTestId('selected').getByText('It is not a confirmed fire until staff check it.')).toBeVisible();
+  });
+
+  test('station records open a unified detail with their available location metadata', async ({ page }) => {
+    const station = { id: 7, node_id: 71, name: 'South ridge lookout', latitude: 20.4, longitude: 85.7, state: 'OD', expected_interval_s: 60, notes: '', status: 'online', age_s: 20, last_heard: new Date(now - 20_000).toISOString(), temp_c: 25, humidity_pct: 40, pm25: 5, pm10: 8, battery_mv: 3800, rssi: -70, snr: 8, hops: 1, pm25_normal: 8, pm25_vs_normal: -3, last_sound: null, heard: null, smoke: 'normal', statement: { key: 'normal', params: {}, tone: 'ok' } };
+    await page.route('**/api/stations', route => route.fulfill(json({ label: 'stations', items: [station] })));
+    await page.goto('/ops/map');
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    const list = page.getByTestId('map-list');
+    await list.getByRole('button', { name: /South ridge lookout/ }).click();
+    const panel = page.getByTestId('selected');
+    await expect(panel.getByText('20.4000, 85.7000')).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Open the station' })).toHaveAttribute('href', '/ops/stations/7');
+  });
+
+  test('mobile map opens the Events sheet and keeps the list alternative usable', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/ops/map');
+    await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
+    await page.getByRole('button', { name: '24 h' }).click();
+    await page.getByRole('button', { name: /^Events ·/ }).click();
+    await expect(page.locator('aside[aria-label="Events"]')).toBeVisible();
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await expect(page.getByTestId('map-list').locator('ul > li > button').first()).toBeVisible();
+    await page.getByTestId('map-list').getByRole('button', { name: /#21/ }).click();
+    await expect(page.getByTestId('selected').getByText('Smoke over the ridge')).toBeVisible();
+  });
+
+  test('records show loading and empty states when the loaded map results are empty', async ({ page }) => {
+    await page.route('**/api/incidents', route => route.fulfill(json([])));
+    await page.route('**/api/stations**', async route => { await new Promise(resolve => setTimeout(resolve, 2500)); await route.fulfill(json({ label: 'test', items: [] })); });
+    await page.route('**/api/hotspots**', route => route.fulfill(json({ items: [], freshness, label: 'x' })));
+    await page.goto('/ops/map');
+    await expect(page.getByText('Loading map records…')).toBeVisible();
+    await page.getByRole('button', { name: '24 h' }).click();
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await expect(page.getByTestId('map-list').getByText('Loading map records…')).toBeVisible();
+    await expect(page.getByTestId('map-list').getByText('Nothing in this view. Try a wider time range or turn on a layer.')).toBeVisible();
   });
 
   test('when satellite data is unavailable the page says so and still shows incidents', async ({ page }) => {
@@ -158,13 +205,18 @@ test.describe('Control Room map', () => {
     await expect(page.getByTestId('map')).toHaveAttribute('data-points', '2', { timeout: 20000 });
   });
 
-  test('no third-party map requests are made (fonts, icons and tiles are served from this site)', async ({ page }) => {
-    const foreign: string[] = [];
-    page.on('request', request => { const url = new URL(request.url()); if (!['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol.startsWith('http')) foreign.push(url.hostname); });
+  test('map tiles use only the configured satellite basemap provider', async ({ page }) => {
+    const foreign = new Set<string>();
+    page.on('request', request => { const url = new URL(request.url()); if (!['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol.startsWith('http')) foreign.add(url.hostname); });
     await page.goto('/ops/map');
     await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
     await page.waitForTimeout(1500);
-    expect(foreign).toEqual([]);
+    const configuredHost = await page.evaluate(() => {
+      const style = (window as any).__twMap.getStyle();
+      const template = style.sources.satellite.tiles[0].replace(/\{[^}]+\}/g, '0');
+      return new URL(template).hostname;
+    });
+    expect([...foreign]).toEqual([configuredHost]);
   });
 
   for (const scheme of ['light', 'dark'] as const) {

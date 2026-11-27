@@ -184,6 +184,7 @@ test.describe('Range Officer', () => {
   }
 
   test('the map shows the task, signals marked not confirmed and wind, and never a scenario', async ({ page, context }) => {
+    await page.route('**/api/inbox**', route => route.fulfill(json({ items: [] })));
     await page.route('**/api/ranger/assignments', route => route.fulfill(json({ items: TASKS })));
     await page.route('**/api/hotspots/near-task/11**', route => route.fulfill(json({ items: [{ id: 1, latitude: 20.32, longitude: 85.83, acq_datetime: new Date().toISOString(), age_minutes: 30, distance_km: 2 }], radius_km: 10 })));
     await page.route('**/api/weather/context**', route => route.fulfill(json({ wind_speed_ms: 3.2, wind_dir_deg: 225, valid_time: new Date().toISOString(), freshness: { age_seconds: 600, stale: false } })));
