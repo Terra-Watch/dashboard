@@ -7,7 +7,8 @@ from ..core.config import DATABASE_URL
 from ..core.security import hash_password_argon2
 from ..services import communities
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+# no server-side prepared statements: a transaction pooler (Supabase, PgBouncer) hands each transaction to a different connection
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args={'prepare_threshold': None})
 
 
 def _schema_fingerprint(has_postgis: bool) -> str:
@@ -390,7 +391,8 @@ def init_db() -> None:
             db.execute(text('CREATE INDEX IF NOT EXISTS resq_community_posts_feed_idx ON resq_community_posts (archived, created_at DESC)'))
             db.execute(text('CREATE INDEX IF NOT EXISTS resq_community_comments_post_idx ON resq_community_comments (post_id, created_at ASC)'))
             db.execute(text('CREATE INDEX IF NOT EXISTS resq_community_messages_feed_idx ON resq_community_messages (created_at DESC)'))
-            if has_postgis:
+            # a database copied from a server without PostGIS keeps GeoJSON text in geom, which cannot take a spatial index
+            if has_postgis and db.execute(text("SELECT udt_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='cells' AND column_name='geom'")).scalar() == 'geometry':
                 db.execute(text('CREATE INDEX IF NOT EXISTS cells_geom_gist ON cells USING GIST (geom)'))
             db.execute(text('CREATE INDEX IF NOT EXISTS cell_scores_run_band ON cell_scores (run_id, band)'))
             db.execute(text('CREATE INDEX IF NOT EXISTS cell_scores_run_rank ON cell_scores (run_id, rank)'))
