@@ -10,3 +10,4 @@ eccodes>=2.36
 cryptography>=42
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]>=3.2,<4.0
+lightgbm>=4.7,<5.0

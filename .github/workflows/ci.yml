@@ -51,8 +51,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       # The daily job's own tests. They fail the build if the job would crash on a pruned or odd state.
-      - run: pip install numpy pandas pyarrow scikit-learn pytest
-      - run: python -m pytest -q forecast/tests/test_verify_forecasts.py
+      - run: pip install -r forecast/requirements.txt pytest
+      - run: python -m pytest -q forecast/tests/test_verify_forecasts.py forecast/tests/test_classifier_dependency.py
 
   frontend:
     name: frontend checks
