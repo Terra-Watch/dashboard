@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AlertTriangle, ArrowLeft, Flame, List, LocateFixed, Map as MapIcon, Newspaper, Radio, Satellite } from 'lucide-react';
@@ -25,7 +26,7 @@ import { fireMarks } from '../forecast/model';
 import { OpsImageryControls, useOpsImagery } from './OpsImagery';
 import { useBoard } from '../fires/api';
 import { fireName } from '../fires/model';
-import { CHIP_LIFT, NEWS_TYPE, chipWidth, placeChips, sortFeed, type FeedOrder, type NewsItem } from './eventFeed';
+import { CHIP_LIFT, NEWS_TYPE, chipBudget, chipWidth, placeChips, sortFeed, type FeedOrder, type NewsItem } from './eventFeed';
 import { FireDetailCard, NewsDetailCard } from './EventDetail';
 
 type Hotspot = { id: number; satellite: string; acq_datetime: string; latitude: number; longitude: number; frp: number | null; age_minutes: number };
@@ -70,8 +71,9 @@ function EventPins({ map, records, selected, onSelect }: { map: MapInstance | nu
     return () => { map.off('move', update); map.off('moveend', update); map.off('resize', update); };
   }, [map, records]);
   const onScreen = records.filter(item => positions[item.id]);
-  const shown = placeChips(onScreen.map(r => ({ id: r.id, x: positions[r.id].x, y: positions[r.id].y, width: chipWidth(r.title, r.age ?? r.status), priority: (r.id === selected ? 1000 : PIN[r.kind]!.priority) + r.severity })));
-  return <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">{onScreen.filter(r => shown.has(r.id)).map(record => <button key={record.id} type="button" onClick={() => onSelect(record.id)} aria-pressed={selected === record.id} className={`pointer-events-auto absolute flex max-w-64 -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border px-3 py-2 text-left text-sm font-semibold text-white shadow-lg transition-colors ${selected === record.id ? 'border-amber-300 bg-[#171512]' : 'border-white/20 bg-[#171512]/95 hover:bg-black'}`} style={{ left: positions[record.id].x, top: positions[record.id].y - CHIP_LIFT }}><span className={`size-2.5 shrink-0 rounded-full ring-4 ${PIN[record.kind]!.dot}`}/><span className="truncate">{record.title}</span><span className="max-w-24 shrink-0 truncate text-xs font-medium text-amber-300">{record.age ?? record.status}</span></button>)}</div>;
+  const shown = placeChips(onScreen.map(r => ({ id: r.id, x: positions[r.id].x, y: positions[r.id].y, width: chipWidth(r.title, r.age ?? r.status), priority: (r.id === selected ? 1000 : PIN[r.kind]!.priority) + r.severity })), chipBudget(map?.getZoom() ?? 0));
+  // inside the map's own container, so that scrolling or pinching over a chip zooms the map and not the page
+  return map && createPortal(<div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">{onScreen.filter(r => shown.has(r.id)).map(record => <button key={record.id} type="button" data-map-chip onClick={() => onSelect(record.id)} aria-pressed={selected === record.id} className={`pointer-events-auto absolute flex max-w-56 -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border px-2.5 py-1.5 text-left text-xs font-semibold text-white shadow-lg transition-colors ${selected === record.id ? 'border-amber-300 bg-[#171512]' : 'border-white/20 bg-[#171512]/95 hover:bg-black'}`} style={{ left: positions[record.id].x, top: positions[record.id].y - CHIP_LIFT }}><span className={`size-2.5 shrink-0 rounded-full ring-4 ${PIN[record.kind]!.dot}`}/><span className="truncate">{record.title}</span><span className="max-w-24 shrink-0 truncate text-[11px] font-medium text-amber-300">{record.age ?? record.status}</span></button>)}</div>, map.getCanvasContainer());
 }
 
 export function OpsMapPage() {
@@ -309,7 +311,7 @@ export function OpsMapPage() {
       {showWind && <WindLayer map={view === 'map' ? mapInstance : null} grid={windGrid.data} onSatellite={basemapType === 'satellite'} />}
       <div className={view === 'map' ? 'absolute inset-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem]' : 'hidden'}>
         <div className="relative min-w-0 space-y-3">
-          <MapView onMapReady={setMapInstance} onTileOverlayError={() => imagery.setTileFailed(true)} label={t('nav.map')} points={points} polygons={polygons} selectedId={selected} onSelect={selectRecord} bounds={bounds} fitBoundsKey={fitBoundsKey} className="h-full min-h-[26rem]" basemapStyle={currentBasemapStyle} tileOverlay={imagery.tileOverlay} terrain3D={imagery.terrain3D}>
+          <MapView onMapReady={setMapInstance} onTileOverlayError={() => imagery.setTileFailed(true)} label={t('nav.map')} points={points} polygons={polygons} selectedId={selected} onSelect={selectRecord} detailFromZoom={7} bounds={bounds} fitBoundsKey={fitBoundsKey} className="h-full min-h-[26rem]" basemapStyle={currentBasemapStyle} tileOverlay={imagery.tileOverlay} terrain3D={imagery.terrain3D}>
             <EventPins map={mapInstance} records={eventRecords} selected={selected} onSelect={selectRecord} />
             <button type="button" onClick={() => bounds && mapInstance?.fitBounds(bounds, { padding: 48, maxZoom: 13, animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches })} disabled={!bounds} className="absolute bottom-3 right-3 z-10 inline-flex min-h-10 items-center gap-2 rounded-rq border border-line bg-surface px-3 text-sm font-semibold shadow-md disabled:opacity-50"><LocateFixed aria-hidden="true" size={16} />{t('map.fit_results', 'Fit results')}</button>
             <button type="button" aria-expanded={mobileRailOpen} onClick={() => setMobileRailOpen(value => !value)} className="absolute bottom-3 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold shadow-md lg:hidden">{mobileRailOpen ? t('map.close_events', 'Close events') : t('map.events', 'Events') + ' · ' + eventRecords.length}</button>

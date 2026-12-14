@@ -176,10 +176,12 @@ export type MapViewProps = {
   /** Replaces some map colours (labels, symbols, lines) for a dark view whatever the page theme is. */
   colorsOverride?: Partial<MapColors>;
   onTileOverlayError?: () => void;
+  /** Below this zoom the minor point symbols (satellite signals, outside alerts) are not drawn, so a country view stays readable. */
+  detailFromZoom?: number;
 };
 
 /** The one map. MapLibre GL, self-hosted PMTiles basemap, fonts and icons from this site (no third-party requests). */
-export function MapView({ label, points = [], polygons = [], riskCells = [], selectedId = null, onSelect, onMapClick, bounds, fitBoundsKey, center = [84.5, 21], zoom = 6, className = 'h-[60vh] min-h-80', children, basemapStyle: externalBasemapStyle, imageOverlay = null, lines, onMapReady, onMapDoubleClick, doubleClickZoom = true, terrainOverlay = null, tileOverlay = null, terrain3D, colorsOverride, onTileOverlayError }: MapViewProps) {
+export function MapView({ label, points = [], polygons = [], riskCells = [], selectedId = null, onSelect, onMapClick, bounds, fitBoundsKey, center = [84.5, 21], zoom = 6, className = 'h-[60vh] min-h-80', children, basemapStyle: externalBasemapStyle, imageOverlay = null, lines, onMapReady, onMapDoubleClick, doubleClickZoom = true, terrainOverlay = null, tileOverlay = null, terrain3D, colorsOverride, onTileOverlayError, detailFromZoom }: MapViewProps) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -251,19 +253,26 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
       }
     }, 1000);
     map.on('error', (event: { error?: { message?: string }; sourceId?: string }) => { if (/pmtiles|resq-basemap|Failed to fetch/i.test(String(event.error?.message))) setFailed(true); if (event.sourceId === TILED_IMAGE) handlers.current.onTileOverlayError?.(); });
-    map.on('click', (event: ClickEvent) => {
+    map.on('click', (event: ClickEvent & { originalEvent?: { target?: unknown } }) => {
+      if ((event.originalEvent?.target as Element | undefined)?.closest?.('[data-map-chip]')) return;  // a title chip has its own click
       const hit = map.getLayer(POINTS) ? map.queryRenderedFeatures(event.point, { layers: [POINTS] })[0] : undefined;
       if (hit) handlers.current.onSelect?.(String(hit.properties?.id)); else { handlers.current.onSelect?.(null); handlers.current.onMapClick?.(event.lngLat.lat, event.lngLat.lng); }
     });
     map.on('dblclick', (event: ClickEvent) => { handlers.current.onMapDoubleClick?.(event.lngLat.lat, event.lngLat.lng); });
     map.on('mousemove', (event: ClickEvent) => { if (map.getLayer(POINTS)) map.getCanvas().style.cursor = map.queryRenderedFeatures(event.point, { layers: [POINTS] }).length ? 'pointer' : handlers.current.onMapClick ? 'crosshair' : ''; });
-    const restyle = () => { colors = { ...readMapColors(), ...overrideRef.current }; colorsRef.current = colors; for (const kind of ['signal', 'signal_likely', 'signal_source', 'report', 'verified', 'responding', 'contained', 'closed', 'officer', 'task', 'me']) if (map.hasImage(kind)) map.removeImage(kind); map.once('style.load', () => { install(map, colors); setReady(false); setReady(true); setEpoch(n => n + 1); }); map.setStyle((externalRef.current ?? basemapStyle(colors, isDark())) as StyleSpecification); };
+    const restyle = () => { colors = { ...readMapColors(), ...overrideRef.current }; colorsRef.current = colors; for (const kind of ['signal', 'signal_likely', 'signal_source', 'report', 'verified', 'responding', 'contained', 'closed', 'officer', 'task', 'me', 'news']) if (map.hasImage(kind)) map.removeImage(kind); map.once('style.load', () => { install(map, colors); setReady(false); setReady(true); setEpoch(n => n + 1); }); map.setStyle((externalRef.current ?? basemapStyle(colors, isDark())) as StyleSpecification); };
     window.addEventListener('tw-theme', restyle);
     const mq = window.matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', restyle);
     return () => { window.removeEventListener('tw-theme', restyle); mq.removeEventListener('change', restyle); map.remove(); mapRef.current = null; };
     // The map is created once; data and view changes are applied by the effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current as unknown as { getLayer(id: string): unknown; setFilter(id: string, filter: unknown): void } | null;
+    if (!ready || detailFromZoom === undefined || !map?.getLayer(POINTS)) return;
+    map.setFilter(POINTS, ['step', ['zoom'], ['!', ['in', ['get', 'symbol'], ['literal', ['signal', 'news']]]], detailFromZoom, true]);
+  }, [ready, epoch, detailFromZoom]);
 
   useEffect(() => { const map = mapRef.current; if (ready && map) (map.getSource(POINTS) as unknown as DataSource | undefined)?.setData(pointData); }, [ready, epoch, pointData]);
   useEffect(() => { const map = mapRef.current; if (ready && map) (map.getSource(POLY) as unknown as DataSource | undefined)?.setData(polygonData); }, [ready, epoch, polygonData]);
@@ -336,7 +345,7 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
     applied.current = { style: externalBasemapStyle, override: colorsOverride };
     const colors: MapColors = { ...readMapColors(), ...colorsOverride };
     colorsRef.current = colors;
-    for (const kind of ['signal', 'signal_likely', 'signal_source', 'report', 'verified', 'responding', 'contained', 'closed', 'officer', 'task', 'me']) if (map.hasImage(kind)) map.removeImage(kind);
+    for (const kind of ['signal', 'signal_likely', 'signal_source', 'report', 'verified', 'responding', 'contained', 'closed', 'officer', 'task', 'me', 'news']) if (map.hasImage(kind)) map.removeImage(kind);
     // Listen first: a style with only raster sources can finish loading before the next line runs.
     map.once('style.load', () => { install(map, colors); setReady(false); setReady(true); setEpoch(n => n + 1); });
     map.setStyle((externalBasemapStyle ?? basemapStyle(colors, isDark())) as StyleSpecification);

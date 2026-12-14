@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { placeChips, sceneImage, sortFeed } from '../src/features/ops/eventFeed.ts';
+import { chipBudget, placeChips, sceneImage, sortFeed } from '../src/features/ops/eventFeed.ts';
 
 test('a chip that would cover a higher-priority one is left out; chips far enough apart both show', () => {
   const chip = (id: string, x: number, y: number, priority: number) => ({ id, x, y, width: 200, priority });
-  assert.deepEqual([...placeChips([chip('low', 100, 100, 1), chip('high', 150, 110, 2), chip('beside', 351, 110, 1), chip('below', 150, 151, 1)])].sort(), ['below', 'beside', 'high']);
+  assert.deepEqual([...placeChips([chip('low', 100, 100, 1), chip('high', 150, 110, 2), chip('beside', 351, 110, 1), chip('below', 150, 143, 1)])].sort(), ['below', 'beside', 'high']);
+});
+
+test('a country view holds few chips, a close view many', () => {
+  const chips = [1, 2, 3, 4, 5].map(n => ({ id: String(n), x: n * 300, y: 0, width: 200, priority: n }));
+  assert.deepEqual([...placeChips(chips, chipBudget(4))], ['5', '4', '3']);
+  assert.equal(placeChips(chips, chipBudget(9)).size, 5);
 });
 
 test('newest first, or most severe first with the newer one on a tie', () => {

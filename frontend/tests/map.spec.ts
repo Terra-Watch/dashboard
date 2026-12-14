@@ -108,6 +108,15 @@ test.describe('Control Room map', () => {
     await expect(rail.getByRole('img', { name: /2026-12-08/ })).toBeVisible();
     expect((await new AxeBuilder({ page }).include('[data-testid="selected"]').analyze()).violations).toEqual([]);
     await rail.getByRole('button', { name: 'Back to events' }).click();
+    // scrolling over a title chip zooms the map, not the page
+    const chip = page.locator('[data-map-chip]').first();
+    await expect(chip).toBeVisible();
+    const zoom = () => page.evaluate(() => (window as any).__twMap.getZoom() as number);
+    await page.evaluate(() => (window as any).__twMap.stop());
+    const before = await zoom();
+    await chip.hover();
+    await page.mouse.wheel(0, 600);
+    await expect.poll(zoom).toBeLessThan(before - 0.2);
     await rail.getByRole('button', { name: 'Fires', exact: true }).click();
     await rail.getByRole('button', { name: /Fire near Testpur/ }).click();
     await expect(rail.getByRole('link', { name: 'Open the fire' })).toBeVisible();

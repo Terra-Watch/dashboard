@@ -3,18 +3,21 @@ export type NewsItem = { id: string; type: 'fire' | 'drought' | 'flood' | 'cyclo
 export const NEWS_TYPE: Record<NewsItem['type'], string> = { fire: 'Forest fire', drought: 'Drought', flood: 'Flood', cyclone: 'Cyclone' };
 
 export type Chip = { id: string; x: number; y: number; width: number; priority: number };
-const CHIP_H = 40, GAP = 10;
+const CHIP_H = 32, GAP = 10;
+/** How many chips a view may hold: few across the country, more the closer you look. */
+export const chipBudget = (zoom: number) => zoom < 5.5 ? 3 : zoom < 6.5 ? 6 : zoom < 8 ? 12 : 40;
 
 /** Which chips to draw: highest priority first, and a chip that would cover one already placed is left out (its dot stays on the map). */
-export function placeChips(chips: readonly Chip[]): Set<string> {
+export function placeChips(chips: readonly Chip[], limit = Infinity): Set<string> {
   const placed: Chip[] = [];
   for (const chip of [...chips].sort((a, b) => b.priority - a.priority)) {
+    if (placed.length >= limit) break;
     const clash = placed.some(other => Math.abs(other.x - chip.x) < (other.width + chip.width) / 2 && Math.abs(other.y - chip.y) < CHIP_H);
     if (!clash) placed.push(chip);
   }
   return new Set(placed.map(chip => chip.id));
 }
-export const chipWidth = (title: string, status: string) => Math.min(256, 56 + 7.5 * title.length + 6.5 * status.length);
+export const chipWidth = (title: string, status: string) => Math.min(224, 48 + 6.5 * title.length + 6 * status.length);
 export const CHIP_LIFT = CHIP_H / 2 + GAP;
 
 export type FeedOrder = 'recent' | 'severity';
