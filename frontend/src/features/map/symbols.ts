@@ -66,6 +66,10 @@ export function drawSymbol(kind: SymbolKind, colors: MapColors, pixelRatio = 2):
       const draw = () => path(() => ctx.arc(c, c, 6, 0, Math.PI * 2));
       halo(draw); draw(); ctx.fillStyle = colors.text; ctx.fill(); path(() => ctx.arc(c, c, 2.5, 0, Math.PI * 2)); ctx.fillStyle = colors.surface; ctx.fill(); break;
     }
+    case 'news': { // small blue square: an outside disaster alert, not our record
+      const draw = () => path(() => ctx.rect(c - 6, c - 6, 12, 12));
+      halo(draw); draw(); ctx.fillStyle = colors.surface; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = colors.action; ctx.stroke(); break;
+    }
     case 'me': { // blue dot with a white ring: where I am
       path(() => ctx.arc(c, c, 11, 0, Math.PI * 2)); ctx.fillStyle = colors.surface; ctx.fill();
       path(() => ctx.arc(c, c, 7, 0, Math.PI * 2)); ctx.fillStyle = colors.action; ctx.fill(); break;

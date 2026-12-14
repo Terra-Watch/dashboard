@@ -92,6 +92,27 @@ test.describe('Control Room map', () => {
     await expect(map).toHaveAttribute('data-points', '3');
   });
 
+  test('active fires and India alerts are listed, filtered, and open a card with satellite dates', async ({ page }) => {
+    const iso = new Date(now - 3_600_000).toISOString();
+    await page.route('**/api/fires?**', route => route.fulfill(json({ generated_at: iso, window_h: 96, counts: {}, items: [{ id: 'abcdef0123', lat: 21.2, lon: 81.6, bbox: [81.6, 21.2, 81.61, 21.21], first_seen: iso, last_seen: iso, age_h: 1, n_det: 4, n_passes: 2, area_km2: 1.2, frp_sum: 10, status: 'growing', kind: 'likely', grew_toward: null, grew_deg: null, passes: [], places: [], nearest: { name: 'Testpur', kind: 'village', lat: 21.2, lon: 81.6, km: 1, bearing: 'N', on_side: false }, multi: true, tasked: false, attention: 5 }] })));
+    await page.route('**/api/ops/events/news', route => route.fulfill(json({ partial: false, items: [{ id: 'DR1', type: 'drought', title: 'Drought in India', level: 'Orange', started: '2026-06-21', updated: iso, lat: 17.4, lon: 76.7, url: 'https://www.gdacs.org/report.aspx?eventid=1' }] })));
+    await page.route('**/api/ops/events/scenes**', route => route.fulfill(json({ items: [{ date: '2026-12-11', cloud: 90 }, { date: '2026-12-08', cloud: 6 }] })));
+    await page.route('https://gibs.earthdata.nasa.gov/**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="416"/>' }));
+    await page.goto('/ops/map');
+    const rail = page.getByRole('complementary', { name: 'Events' });
+    await rail.getByRole('button', { name: 'News', exact: true }).click();
+    await expect(rail.getByRole('listitem')).toHaveCount(1);
+    await rail.getByRole('button', { name: /Drought in India/ }).click();
+    await expect(rail.getByRole('link', { name: 'Source: GDACS report' })).toBeVisible();
+    await expect(rail.getByRole('button', { name: /12-08/ })).toHaveAttribute('aria-pressed', 'true');   // the newest mostly clear day, not the cloudy newest
+    await expect(rail.getByRole('img', { name: /2026-12-08/ })).toBeVisible();
+    expect((await new AxeBuilder({ page }).include('[data-testid="selected"]').analyze()).violations).toEqual([]);
+    await rail.getByRole('button', { name: 'Back to events' }).click();
+    await rail.getByRole('button', { name: 'Fires', exact: true }).click();
+    await rail.getByRole('button', { name: /Fire near Testpur/ }).click();
+    await expect(rail.getByRole('link', { name: 'Open the fire' })).toBeVisible();
+  });
+
   test('the satellite chip says what is true: layer off in the Field view, not "not connected"', async ({ page }) => {
     await page.goto('/ops/map');
     await expect(page.getByText(/Satellite · 10 min/)).toBeVisible();
