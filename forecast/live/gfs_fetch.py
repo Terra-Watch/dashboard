@@ -7,9 +7,10 @@ import numpy as np, pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "vendor")]  # vendor/ holds the dataset feature code the model was trained with
 import gfs as g  # noqa: E402
+from bundle import selected_cells  # noqa: E402
 
 ap = argparse.ArgumentParser(); ap.add_argument("--day", required=True); ap.add_argument("--cells", required=True); ap.add_argument("--out", required=True); a = ap.parse_args()
-c = pd.read_parquet(a.cells)[["cell_id", "lat", "lon"]]
+c = selected_cells(a.cells)[["cell_id", "lat", "lon"]]
 from retry import retry  # noqa: E402
 w = g.weights(c)
 

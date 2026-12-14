@@ -29,7 +29,7 @@ def build(day, bundle, cells, wstore, fstore, gfs=None):
     w, done = weather_channels(wstore, ids, day); vals.update({n: w[:, j] for j, n in enumerate(W.NAMES)})
     vals.update(fire.fire_channels(fstore, ids, day))
     vals["doy_sin"], vals["doy_cos"] = [np.full(len(ids), v, np.float32) for v in calendar(pd.Timestamp(day).dayofyear)]
-    z = np.load(f"{bundle.root}/ndvi_clim.npz"); vals["ndvi"] = z["ndvi"][:, min(pd.Timestamp(day).dayofyear, 366) - 1]; vals["ndvi_age_days"] = np.full(len(ids), z["age"], np.float32)
+    z = np.load(f"{bundle.root}/ndvi_clim.npz"); vals["ndvi"] = z["ndvi"][cells.index, min(pd.Timestamp(day).dayofyear, 366) - 1]; vals["ndvi_age_days"] = np.full(len(ids), z["age"], np.float32)
     notes["degraded"].append("ndvi_climatology")
     gnames = [n for n in names if n.startswith("gfs_")]
     if gfs is not None and bool(gfs["ok"]):

@@ -33,6 +33,15 @@ def verify_signature(root, trusted_public_key=None):
     return sig["key_id"]
 
 
+def selected_cells(path):
+    """The bundle's cells, cut to FORECAST_STATES ("TN,KA") when set. The index keeps each cell's row in the bundle: per-cell bundle arrays are read with it."""
+    import pandas as pd
+    cells = pd.read_parquet(path); want = {s.strip() for s in os.environ.get("FORECAST_STATES", "").split(",") if s.strip()}
+    if not want: return cells
+    if want - set(cells.state): raise ValueError(f"FORECAST_STATES not in the bundle: {sorted(want - set(cells.state))}")
+    return cells[cells.state.isin(want)]
+
+
 class Bundle:
     def __init__(self, root, trusted_public_key=None):
         import xgboost as xgb

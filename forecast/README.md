@@ -13,6 +13,8 @@ forecast/live/vendor/                  the dataset feature code the model was tr
 ```
 
 Everything comes from open sources without a key (Open-Meteo, NOAA GFS on AWS); only NASA FIRMS needs the free `FIRMS_MAP_KEY`.
+`FORECAST_STATES` (repository variable, default `TN,KA` in the workflow) limits weather, GFS and scoring to those states; unset on a local run means all. Band shares are then shares of the chosen states' cells, not of the whole grid.
+
 Every network call is retried again and again (up to 2 hours per call, 90 minutes for the GFS run to appear), then the whole run is retried 6 times, 20 minutes apart.
 A run that still fails exits non-zero, so GitHub emails the repository's watchers; the forecast pages then show "stale" after 36 hours.
 

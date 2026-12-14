@@ -43,6 +43,7 @@ jobs:
           RISK_INGEST_URL: ${{ secrets.RISK_INGEST_URL }}
           RISK_INGEST_TOKEN: ${{ secrets.RISK_INGEST_TOKEN }}
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          FORECAST_STATES: ${{ vars.FORECAST_STATES || 'TN,KA' }}   # states scored each day; list more codes to widen it
           RISK_BUNDLE_PUBLIC_KEY: ${{ secrets.RISK_BUNDLE_PUBLIC_KEY }}
         run: python forecast/live/run_daily.py ${{ github.event.inputs.day }}
       - name: Save state          # also after a failed or cancelled run, so fetched weather and fire rows are not lost

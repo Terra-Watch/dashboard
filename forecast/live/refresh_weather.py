@@ -9,6 +9,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import weather as W  # noqa: E402
+from bundle import selected_cells  # noqa: E402
 
 
 def refresh(cells, day, store_path, batch=25, live_source="forecast", pause=1.0):
@@ -44,6 +45,6 @@ def refresh(cells, day, store_path, batch=25, live_source="forecast", pause=1.0)
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--day", required=True); ap.add_argument("--cells", required=True); ap.add_argument("--store", required=True)
     ap.add_argument("--sample", type=int); ap.add_argument("--live-source", default="forecast", choices=["forecast", "historical_forecast"]); a = ap.parse_args()
-    c = pd.read_parquet(a.cells)[["cell_id", "lat", "lon", "state"]]
+    c = selected_cells(a.cells)[["cell_id", "lat", "lon", "state"]]
     if a.sample: c = c.groupby("state", group_keys=False).apply(lambda d: d.sample(min(len(d), max(1, a.sample // c.state.nunique())), random_state=0))
     total, added = refresh(c, a.day, a.store, live_source=a.live_source); print(f"weather store rows={total} fetched={added}")

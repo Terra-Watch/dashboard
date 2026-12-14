@@ -6,12 +6,12 @@ from datetime import datetime, timezone
 import numpy as np, pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from bundle import Bundle  # noqa: E402
+from bundle import Bundle, selected_cells  # noqa: E402
 import features  # noqa: E402
 
 
 def run(day, bundle_dir, wstore, fstore, gfs, out):
-    b = Bundle(bundle_dir, os.environ.get('RISK_BUNDLE_PUBLIC_KEY') or None); m = b.manifest; cells = pd.read_parquet(f"{bundle_dir}/cells.parquet")
+    b = Bundle(bundle_dir, os.environ.get('RISK_BUNDLE_PUBLIC_KEY') or None); m = b.manifest; cells = selected_cells(f"{bundle_dir}/cells.parquet"); grid = len(pd.read_parquet(f"{bundle_dir}/cells.parquet", columns=["cell_id"]))
     raw, scored, notes = features.build(day, b, cells, wstore, fstore, gfs)
     total = len(cells); cov = float(scored.mean())
     res = cells[["cell_id", "state", "lat", "lon"]][scored].copy().reset_index(drop=True)
@@ -23,7 +23,7 @@ def run(day, bundle_dir, wstore, fstore, gfs, out):
     info = {"model_id": m["model_id"], "model_version": m["model_version"], "bundle_sha256": hashlib.sha256(open(f"{bundle_dir}/SHA256SUMS", "rb").read()).hexdigest(),
             "issue_day": str(pd.Timestamp(day).date()), "forecast_date": str((pd.Timestamp(day) + pd.Timedelta(days=1)).date()), "mode": "live", "status": status,
             "issued_at": datetime.now(timezone.utc).isoformat(), "bands": m["bands"], "degraded": notes["degraded"], "signed_by": b.signed_by, "licence_notices": m.get("licence_notices", []),
-            "coverage": {"cells_scored": int(n), "cells_in_grid": total, "share": cov, "missing_states": sorted(set(m["states"]) - set(res.state))},
+            "coverage": {"cells_scored": int(n), "cells_in_grid": grid, "share": cov, "missing_states": sorted(set(m["states"]) - set(res.state))},
             "data_cutoffs": {"weather": str(wstore.date.max().date()), "fire": str(fstore.date.max().date()), "gfs": bool(gfs is not None and bool(gfs["ok"]))}}
     os.makedirs(out, exist_ok=True); res.to_parquet(f"{out}/scores.parquet", index=False); res.drop(columns=["score"]).to_csv(f"{out}/scores.csv", index=False);  # the website importer reads the CSV; raw scores are never exported
     json.dump(info, open(f"{out}/run.json", "w"), indent=2)
