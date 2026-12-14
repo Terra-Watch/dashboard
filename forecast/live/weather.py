@@ -21,13 +21,19 @@ class Throttled(Exception):
     pass
 
 
+_client = None   # one pooled client, so most requests skip the TLS handshake that often times out on shared runners
+
+
 def get(url, params, deadline_s=7200):
     """One GET that is retried again and again (connection errors, throttling, server errors) until it works or the deadline passes."""
     import httpx
     from retry import retry
+    global _client
+    if _client is None:   # keepalive_expiry well above httpx's 5 s: the job alternates two hosts with 1 s pauses and a batch can take longer than 5 s
+        _client = httpx.Client(timeout=httpx.Timeout(120, connect=10), limits=httpx.Limits(keepalive_expiry=120))
 
     def once():
-        r = httpx.get(url, params=params, timeout=httpx.Timeout(120, connect=10))   # a stalled TLS handshake from a shared runner now costs 10 s, not 120 s, before the retry
+        r = _client.get(url, params=params)
         if r.status_code == 200: return r.json()
         if r.status_code == 429 or r.status_code >= 500: raise Throttled(f"weather feed returned {r.status_code}")
         raise RuntimeError(f"weather feed returned {r.status_code}")  # a 4xx other than 429 is our mistake: do not retry
