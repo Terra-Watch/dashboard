@@ -10,11 +10,15 @@ def _use_a_separate_test_database() -> None:
     explicit = os.environ.get("TEST_DATABASE_URL")
     if explicit:
         os.environ["DATABASE_URL"] = explicit; os.environ.pop("DATABASE_URL_DATABASE_URL", None); return
-    url = os.environ.get("DATABASE_URL") or dotenv_values(Path(__file__).resolve().parents[1] / ".env").get("DATABASE_URL")
-    if not url or os.environ.get("DATABASE_URL_DATABASE_URL"):
+    dotenv = dotenv_values(Path(__file__).resolve().parents[1] / ".env")
+    # the same choice the app makes (app/core/config.py)
+    url = os.environ.get("DATABASE_URL_DATABASE_URL") or dotenv.get("DATABASE_URL_DATABASE_URL") or os.environ.get("DATABASE_URL") or dotenv.get("DATABASE_URL")
+    if not url:
         return
     parsed = make_url(url)
-    if parsed.host not in (None, "", "localhost", "127.0.0.1") or not parsed.database or parsed.database.endswith("_test"):
+    if parsed.host not in (None, "", "localhost", "127.0.0.1"):
+        raise RuntimeError("The tests refuse to run against a remote database (they create users with known passwords). Set TEST_DATABASE_URL to a local one.")
+    if os.environ.get("DATABASE_URL_DATABASE_URL") or not parsed.database or parsed.database.endswith("_test"):
         return
     name = f"{parsed.database}_test"
     admin = create_engine(parsed.set(database="postgres"), isolation_level="AUTOCOMMIT")
