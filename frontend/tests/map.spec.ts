@@ -212,11 +212,10 @@ test.describe('Control Room map', () => {
     await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
     await page.waitForTimeout(1500);
     const configuredHost = await page.evaluate(() => {
-      const style = (window as any).__twMap.getStyle();
-      const template = style.sources.satellite.tiles[0].replace(/\{[^}]+\}/g, '0');
-      return new URL(template).hostname;
+      const tiles = (window as any).__twMap.getStyle().sources.satellite?.tiles;   // absent when no VITE_SATELLITE_* is set: the self-hosted basemap is used
+      return tiles ? new URL(tiles[0].replace(/\{[^}]+\}/g, '0')).hostname : null;
     });
-    expect([...foreign]).toEqual([configuredHost]);
+    expect([...foreign]).toEqual(configuredHost ? [configuredHost] : []);
   });
 
   for (const scheme of ['light', 'dark'] as const) {

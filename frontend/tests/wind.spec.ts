@@ -22,6 +22,9 @@ test.describe('Animated wind on the Control Room map', () => {
     await page.goto('/ops/map');
     await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
     const overlay = page.locator('canvas[aria-hidden="true"]');
+    await expect(overlay).toHaveCount(0);                                  // wind is off by default
+    await page.getByText('Layers & map settings').click();
+    await page.getByLabel('Animated wind').check();
     await expect(overlay).toHaveCount(1);
     await expect.poll(() => page.evaluate(() => {
       const c = document.querySelector('canvas[aria-hidden="true"]') as HTMLCanvasElement;

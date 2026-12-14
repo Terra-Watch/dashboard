@@ -12,13 +12,20 @@ const dates = ['2025-02-05', '2025-02-18', '2025-03-04', '2025-03-10', '2025-04-
 const quiet = { ...march, areas: march.areas.map((a: { look?: unknown }) => ({ ...a, level: 'none', look: undefined })), summary: { none: march.areas.length, moderate: 0, high: 0, extreme: 0 } };
 const shot = (name: string) => (process.env.SHOTDIR ? { path: `${process.env.SHOTDIR}/${name}.png`, fullPage: true } : undefined);
 
+// polygon counts the board should draw, worked out from the data files: forest outlines per cell (a cell may be several pieces), "cells to patrol" per rated Odisha area, one outline per area
+const shapes: Record<string, unknown[]> = JSON.parse(readFileSync('public/forecast/forest_cells.json', 'utf8'));
+const rings = (lat: number, lon: number) => shapes[`${lat.toFixed(1)},${lon.toFixed(1)}`]?.length ?? 0;
+const rated = march.areas.filter((a: { state: string; level: string }) => a.state === 'OD' && a.level !== 'none');
+const top = march.areas.find((a: { state: string }) => a.state === 'OD');   // the one forest cell the mock puts inside the first (Extreme) area
+const cellRings = rings(top.lat, top.lon);
+const lookRings = rated.reduce((n: number, a: { look?: Array<{ lat: number; lon: number }> }) => n + (a.look ?? []).reduce((m, l) => m + rings(l.lat, l.lon), 0), 0);
+
 async function mock(page: import('@playwright/test').Page, body: unknown = march) {
   await page.route('**/api/area-forecast/dates', r => r.fulfill(json({ dates, latest: '2025-03-10', mode: 'replay' })));
   await page.route('**/api/area-forecast/latest', r => r.fulfill(json(body)));
   await page.route(/\/api\/area-forecast\/\d{4}-\d{2}-\d{2}$/, r => { const d = r.request().url().split('/').pop() as string; r.fulfill(json(d === '2025-03-10' ? body : day(d))); });
   await page.route('**/api/area-forecast/archive/dates', r => r.fulfill(json({ dates, latest: '2025-04-24', mode: 'replay', typical: index.typical, scenes: index.scenes })));
   await page.route(/\/api\/area-forecast\/archive\/\d{4}-\d{2}-\d{2}$/, r => { const d = r.request().url().split('/').pop() as string; r.fulfill(json(day(d))); });
-  const top = march.areas.find((a: { state: string }) => a.state === 'OD');   // one forest cell inside the first (Extreme) area, so the forecast can be drawn on cells
   await page.route('**/api/risk/geojson**', r => r.fulfill(json({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [top.lon, top.lat] }, properties: { cell_id: 1, state: top.state, rank_percentile: 99, band: 'Very high', forest_frac: 0.9 } }] })));
   await page.route('**/api/notices**', r => r.fulfill(json({ items: [] })));
 }
@@ -37,12 +44,14 @@ test.describe('Fire forecast: control-room board', () => {
     await expect(page.getByText(/On a typical active day of 2025 \(the 96 days/)).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Fire detected' })).toBeVisible();
     await expect(page.getByTestId('legend').getByText('Rated, less reliable here')).toBeVisible();
-    await expect(page.getByTestId('map')).toHaveAttribute('data-polygons', '1');       // the forecast is drawn on the scored forest cell, not on the whole 55 km box
+    const map = page.getByTestId('map');
+    await expect(map).toHaveAttribute('data-polygons', String(cellRings + lookRings));        // the forest land of the scored cell plus the cells to patrol of the rated areas, not the whole 55 km box
     await page.getByLabel('Outline the 55 km areas').check();
-    await expect(page.getByTestId('map')).not.toHaveAttribute('data-polygons', '1');   // now the outlines of the rated areas too
+    await expect(map).toHaveAttribute('data-polygons', String(cellRings + lookRings + rated.length));   // plus one outline per rated area
     await page.getByLabel('Outline the 55 km areas').uncheck();
+    await expect(map).toHaveAttribute('data-polygons', String(cellRings + lookRings));
     await page.getByLabel('Forest cells', { exact: true }).check();
-    await expect(page.getByTestId('map')).toHaveAttribute('data-polygons', '2');       // the forest cell on its own as well
+    await expect(map).toHaveAttribute('data-polygons', String(2 * cellRings + lookRings));    // the forest cell on its own as well
     await page.getByLabel('Forest cells', { exact: true }).uncheck();
     await expect(page.locator('tbody tr').getByText('Yes').first()).toBeVisible();
     const first = page.locator('tbody tr').filter({ hasText: 'Yes' }).first();       // a rated area where a fire was detected
