@@ -1,14 +1,11 @@
-import { Camera, MapPin, X } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, OfflineError } from '../../app/http';
 import { usePhotoHints } from '../../lib/usePhotoHints';
 import { PhotoHint } from '../../ui/PhotoHint';
 import { retryable, submitReport } from '../../lib/outbox';
-import { Button } from '../../ui/Button';
-import { SelectField, TextArea } from '../../ui/Field';
-import { Notice } from '../../ui/Notice';
-import { Card } from '../../ui/Page';
+import { Button, DocSheet, Msg, SelectField, TextArea } from '../../ui/ground/Form';
+import { Icon } from '../../ui/ground/icons';
 import { PhotoButton } from './ObservationForm';
 import { LocateButton, usePosition } from './Position';
 
@@ -49,41 +46,37 @@ export function NewReportForm() {
 
   if (sent !== null) {
     return (
-      <div className="space-y-4">
-        <Notice kind="success" title={t('field.new.sent_title', { id: sent, defaultValue: 'Received by the Control Room. Reference #{{id}}' })}>{t('field.new.sent', 'They will check it.')} {photoSummary?.total ? t('field.new.photos_up', { ok: photoSummary.total - photoSummary.left - photoSummary.rejected, total: photoSummary.total, defaultValue: '{{ok}} of {{total}} photo(s) uploaded.' }) : t('field.new.no_photo', 'No photo was sent.')}{photoSummary?.rejected ? ` ${t('field.new.photos_refused', { count: photoSummary.rejected, defaultValue: '{{count}} photo(s) were not accepted.' })}` : ''}</Notice>
-        {later > 0 && <Notice kind="info">{t('field.new.photos_later', { count: later, defaultValue: '{{count}} photo(s) are saved on this phone and will send when you have signal.' })}</Notice>}
-        <Card title={t('field.photo.title', 'Photo')}><PhotoButton uploadPath={`/api/ranger/reports/${sent}/evidence`} onDone={() => undefined} /></Card>
-        <Button variant="secondary" block onClick={again}>{t('field.new.another', 'Report something else')}</Button>
-      </div>
+      <>
+        <Msg kind="success" title={t('field.new.sent_title', { id: sent, defaultValue: 'Received by the Control Room. Reference #{{id}}' })}>{t('field.new.sent', 'They will check it.')} {photoSummary?.total ? t('field.new.photos_up', { ok: photoSummary.total - photoSummary.left - photoSummary.rejected, total: photoSummary.total, defaultValue: '{{ok}} of {{total}} photo(s) uploaded.' }) : t('field.new.no_photo', 'No photo was sent.')}{photoSummary?.rejected ? ` ${t('field.new.photos_refused', { count: photoSummary.rejected, defaultValue: '{{count}} photo(s) were not accepted.' })}` : ''}</Msg>
+        {later > 0 && <Msg kind="info">{t('field.new.photos_later', { count: later, defaultValue: '{{count}} photo(s) are saved on this phone and will send when you have signal.' })}</Msg>}
+        <DocSheet title={t('field.photo.title', 'Photo')}><PhotoButton uploadPath={`/api/ranger/reports/${sent}/evidence`} onDone={() => undefined} /></DocSheet>
+        <Button block onClick={again}>{t('field.new.another', 'Report something else')}</Button>
+      </>
     );
   }
 
   return (
-    <form onSubmit={event => void submit(event)} noValidate className="space-y-4">
-      {message && <Notice kind={message.kind}>{message.text}</Notice>}
-      <Card title={t('field.new.where', 'Where')}>
-        <div className="flex flex-wrap items-center gap-3">
-          <LocateButton />
-          <span className="flex items-center gap-2 text-sm text-ink-muted"><MapPin aria-hidden="true" size={18} />{position ? t('field.new.at', { lat: position.lat.toFixed(4), lon: position.lon.toFixed(4), defaultValue: 'Your position: {{lat}}, {{lon}}' }) : t('field.new.need_position', 'Tap the button so the report has a place.')}</span>
-        </div>
-      </Card>
-      <Card title={t('field.new.what', 'What did you find?')}>
-        <div className="space-y-3">
-          <TextArea label={t('field.obs.notes', 'What you saw')} rows={4} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} hint={t('field.obs.notes_hint', 'Size, direction, wind, access, anything that helps the Control Room.')} />
-          <SelectField label={t('field.new.size', 'How big is it?')} value={size} onChange={event => setSize(event.target.value)}>
-            {SIZES.map(item => <option key={item.value} value={item.value}>{t(`field.new.size_${item.value}`, item.label)}</option>)}
-          </SelectField>
-        </div>
-      </Card>
-      <Card title={t('field.photo.title', 'Photo')}>
+    <form onSubmit={event => void submit(event)} noValidate className="docwrap" style={{ maxWidth: 'none' }}>
+      {message && <Msg kind={message.kind === 'danger' ? 'danger' : 'info'}>{message.text}</Msg>}
+      <DocSheet title={t('field.new.where', 'Where')}>
+        <div className="rowacts"><LocateButton /></div>
+        <p className="lim">{position ? t('field.new.at', { lat: position.lat.toFixed(4), lon: position.lon.toFixed(4), defaultValue: 'Your position: {{lat}}, {{lon}}' }) : t('field.new.need_position', 'Tap the button so the report has a place.')}</p>
+      </DocSheet>
+      <DocSheet title={t('field.new.what', 'What did you find?')}>
+        <TextArea label={t('field.obs.notes', 'What you saw')} rows={4} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} hint={t('field.obs.notes_hint', 'Size, direction, wind, access, anything that helps the Control Room.')} />
+        <SelectField label={t('field.new.size', 'How big is it?')} value={size} onChange={event => setSize(event.target.value)}>
+          {SIZES.map(item => <option key={item.value} value={item.value}>{t(`field.new.size_${item.value}`, item.label)}</option>)}
+        </SelectField>
+      </DocSheet>
+      <DocSheet title={t('field.photo.title', 'Photo')}>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple hidden onChange={event => { const picked = Array.from(event.target.files ?? []); event.target.value = ''; setPhotos(current => [...current, ...picked].slice(0, 4)); }} />
-        {previews.length > 0 && <ul className="mb-3 grid grid-cols-4 gap-2">{previews.map((url, index) => (
-          <li key={url} className="relative overflow-hidden rounded-lg border border-line"><img src={url} alt={t('field.photo.alt', { n: index + 1, defaultValue: 'Photo {{n}}' })} className="aspect-square w-full object-cover" />
-            <button type="button" onClick={() => setPhotos(current => current.filter((_, i) => i !== index))} aria-label={t('field.photo.remove', 'Remove this photo')} className="absolute right-1 top-1 flex size-8 items-center justify-center rounded-full bg-surface/90 shadow"><X aria-hidden="true" size={16} /></button></li>))}</ul>}
-        {photoHints.map((found, index) => found.length ? <div key={index} className="mb-2"><p className="text-sm font-semibold">{t('field.photo.alt', { n: index + 1, defaultValue: 'Photo {{n}}' })}</p><PhotoHint hints={found} /></div> : null)}
-        {photos.length < 4 && <Button type="button" variant="secondary" block onClick={() => input.current?.click()} icon={<Camera aria-hidden="true" size={18} />}>{t('field.photo.take', 'Take or choose a photo')}</Button>}
-      </Card>
-      <Button type="submit" block loading={busy} disabled={!ready}>{t('field.new.send', 'Send to the Control Room')}</Button>
+        {previews.length > 0 && <ul className="pgrid">{previews.map((url, index) => (
+          <li key={url}><img src={url} alt={t('field.photo.alt', { n: index + 1, defaultValue: 'Photo {{n}}' })} />
+            <button type="button" className="x" onClick={() => setPhotos(current => current.filter((_, i) => i !== index))} aria-label={t('field.photo.remove', 'Remove this photo')}>×</button></li>))}</ul>}
+        {photoHints.map((found, index) => found.length ? <div key={index}><p style={{ fontWeight: 700 }}>{t('field.photo.alt', { n: index + 1, defaultValue: 'Photo {{n}}' })}</p><PhotoHint hints={found} /></div> : null)}
+        {photos.length < 4 && <Button type="button" block onClick={() => input.current?.click()} icon={<Icon name="capture" />}>{t('field.photo.take', 'Take or choose a photo')}</Button>}
+      </DocSheet>
+      <Button type="submit" variant="primary" block loading={busy} disabled={!ready}>{t('field.new.send', 'Send to the Control Room')}</Button>
     </form>
   );
 }

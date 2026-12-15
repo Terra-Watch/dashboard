@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { json, signedInAs } from './helpers';
+import { inMode, json, signedInAs } from './helpers';
 
 const NOTICE = { id: 3, title: 'Smoke advisory', body: 'Avoid the ridge road until noon.', severity: 'advisory', expires_at: '2030-01-01T00:00:00Z', published_at: '2026-10-16T08:00:00Z' };
 
@@ -31,6 +31,15 @@ test.describe('Citizen', () => {
     await expect(page.getByText('Public map data is not available yet.')).toBeVisible();
     await expect(page.getByText(/Nothing shown here does not mean there is no fire/).first()).toBeVisible();
     await expect(page.getByText('If anyone is in danger, call emergency services first.')).toBeVisible();
+  });
+
+  test('Near me lists official disaster alerts, and only those: no satellite detections or pictures', async ({ page }) => {
+    let detections = false;
+    page.on('request', r => { if (/\/api\/(fires|hotspots|ops\/events\/scenes)/.test(r.url())) detections = true; });
+    await page.route('**/api/ops/events/news', route => route.fulfill(json({ partial: false, items: [{ id: 'WF1', type: 'fire', title: 'Forest fires in Odisha', level: 'Green', started: '2025-04-01', updated: '2025-04-12T08:00:00Z', lat: 22.5, lon: 81.1, url: 'https://www.gdacs.org/report.aspx?eventid=1' }] })));
+    await page.goto('/citizen/near-me');
+    await expect(page.getByRole('region', { name: 'Latest disaster alerts in India' })).toContainText('Forest fires in Odisha');
+    expect(detections).toBe(false);
   });
 
   test('without configured numbers the page says so instead of inventing any', async ({ page }) => {
@@ -103,12 +112,12 @@ test.describe('Citizen', () => {
     expect(await page.evaluate(() => localStorage.getItem('resq_token'))).toBeNull();
   });
 
-  test('navigation: five destinations, Report is the raised centre action, current page is marked', async ({ page }) => {
+  test('navigation: five flat destinations, Report is the third, current page is marked', async ({ page }) => {
     await page.route('**/api/notices**', route => route.fulfill(json({ items: [] })));
     await page.route('**/api/public/contacts', route => route.fulfill(json({ configured: false, items: [] })));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/citizen/near-me');
-    const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    const nav = page.getByRole('navigation', { name: 'Sections' });
     await expect(nav.getByRole('link')).toHaveCount(5);
     await expect(nav.getByRole('link', { name: 'Near me' })).toHaveAttribute('aria-current', 'page');
     const labels = await nav.getByRole('link').allInnerTexts();
@@ -117,9 +126,9 @@ test.describe('Citizen', () => {
     await expect(page).toHaveURL(/\/citizen\/report$/);
   });
 
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['light', 'dark', 'sun'] as const) {
     test(`no serious accessibility violations (${scheme}, phone)`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await inMode(page, scheme === 'light' ? 'day' : scheme === 'dark' ? 'night' : 'sun');
       await page.route('**/api/notices**', route => route.fulfill(json({ items: [NOTICE] })));
       await page.route('**/api/public/contacts', route => route.fulfill(json({ configured: true, items: [{ label: 'Forest control room', number: '0674 123 4567' }] })));
       await page.route('**/api/citizen/reports', route => route.fulfill(json({ items: [{ id: 55, status: 'verified', close_reason: null, state: 'OD', created_at: '2026-10-16T08:00:00Z', updated_at: '2026-10-16T09:00:00Z' }] })));
@@ -127,6 +136,8 @@ test.describe('Citizen', () => {
       await page.setViewportSize({ width: 360, height: 700 });
       for (const path of ['/citizen/near-me', '/citizen/report', '/citizen/reports', '/citizen/account']) {
         await page.goto(path); await page.waitForTimeout(300);
+        const settled = () => page.waitForFunction(() => document.getAnimations().every(a => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== 'running'), null, { polling: 50 });
+        await settled(); await page.waitForTimeout(250); await settled(); // the 0.18 s content fade restarts when the sheet remounts; axe reads a half-faded colour if it runs mid-way
         const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
         expect(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${path} ${v.id}: ${v.nodes[0]?.html.slice(0, 100)}`)).toEqual([]);
       }

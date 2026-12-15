@@ -1,9 +1,8 @@
-import { Camera, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { rosePoint } from '../../lib/heading';
 import { PHOTO_MAX_SIDE, fitWithin } from '../../lib/photo';
-import { Button } from '../../ui/Button';
+import './citizen.css';
 
 export type Capture = { file: File; capturedAt: string; heading: number | null };
 
@@ -40,20 +39,20 @@ export function LiveCamera({ heading, liveHeading, blocked, hint, onCapture, onC
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('citizen.camera.title', 'Camera')} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
-      <div className="flex items-center justify-between gap-3 p-3">
-        <p aria-live="polite" className="text-sm">{!heading ? '' : liveHeading == null ? (blocked ? t('citizen.camera.blocked_compass', 'The compass is blocked. Allow motion sensors for this site, or pick the direction yourself afterwards.') : t('citizen.camera.no_compass', 'Compass not available: you will pick the direction yourself.'))
+    <div role="dialog" aria-modal="true" aria-label={t('citizen.camera.title', 'Camera')} className="cz-cam">
+      <header>
+        <p aria-live="polite" style={{ margin: 0 }}>{!heading ? '' : liveHeading == null ? (blocked ? t('citizen.camera.blocked_compass', 'The compass is blocked. Allow motion sensors for this site, or pick the direction yourself afterwards.') : t('citizen.camera.no_compass', 'Compass not available: you will pick the direction yourself.'))
           : t('citizen.camera.facing', { point: rosePoint(liveHeading), deg: Math.round(liveHeading), defaultValue: 'Facing {{point}} ({{deg}}°)' })}</p>
-        <button type="button" onClick={onClose} aria-label={t('citizen.camera.close', 'Close the camera')} className="flex size-11 items-center justify-center rounded-full bg-white/15"><X aria-hidden="true" size={22} /></button>
+        <button type="button" onClick={onClose} aria-label={t('citizen.camera.close', 'Close the camera')}><span aria-hidden="true">×</span></button>
+      </header>
+      <div className="view">
+        <video ref={video} playsInline muted autoPlay />
+        {!problem && hint && <p className="hint">{hint}</p>}
+        {problem && <p role="alert" className="bad">{problem}</p>}
       </div>
-      <div className="relative min-h-0 flex-1">
-        <video ref={video} playsInline muted autoPlay className="size-full object-cover" />
-        {!problem && hint && <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm drop-shadow">{hint}</p>}
-        {problem && <p role="alert" className="absolute inset-x-4 top-1/3 rounded-xl bg-black/70 p-4 text-center">{problem}</p>}
-      </div>
-      <div className="flex justify-center p-5">
-        <Button onClick={() => void take()} disabled={!ready || Boolean(problem)} icon={<Camera aria-hidden="true" size={22} />} className="min-h-14 px-8 text-lg">{t('citizen.camera.take', 'Take photo')}</Button>
-      </div>
+      <footer>
+        <button type="button" onClick={() => void take()} disabled={!ready || Boolean(problem)}>{t('citizen.camera.take', 'Take photo')}</button>
+      </footer>
     </div>
   );
 }

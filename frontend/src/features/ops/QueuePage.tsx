@@ -4,20 +4,22 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../../app/http';
-import { Notice } from '../../ui/Notice';
-import { LoadError, PageTitle, Skeleton } from '../../ui/Page';
+import { Acts, Advisory, Block, Btn, Head, Reading } from '../../ui/ground/Reading';
+import { Skeleton } from '../../ui/ground/Skeleton';
+import { StateCard } from '../../ui/ground/StateCard';
 import { listStatusText, mediaCheckSuffix } from '../../lib/assessmentPresentation';
 import { ageText } from '../../ui/ladder';
 import { closurePayload } from '../incidents/closure';
+import { Msg, Pick, Press } from '../incidents/parts';
 import { INCIDENTS_KEY, useIncidents, useOpsRegion, useOpsSettings } from './useOps';
 import { NOT_CONFIRMED, SECTIONS, ageParts, buildQueue, lateCount, needsYou, type QAssignment, type QStation, type QueueEvent, type Section } from './queueModel';
 
 /*
- * The Control Room queue: a flat dispatch board. No cards, pills or side bars. Each row is a line of text; the time waiting is the loudest thing on it
- * because it decides the order. The selected row opens in a plain panel beside the list. Grouping and ranking live in queueModel.ts.
+ * The Control Room queue (BUILD_SPEC.md phase 10): rows as in the Stations reading, the time waiting is the bold figure on the right because it decides the order.
+ * The selected row opens in a reading beside the list. An unchecked report or signal is marked dashed blue and says "not confirmed". Grouping and ranking live in queueModel.ts.
  */
 const ROW_CAP = 20;
-// English text for the keys that are built from a variable (the other languages are in hi.json and or.json).
+// English text for the keys that are built from a variable.
 const COPY: Record<Section, { title: string; ask: string; empty: string }> = {
   decide: { title: 'Decide', ask: 'Is it real? Strongest evidence first.', empty: 'Nothing is waiting for a decision.' },
   send: { title: 'Send someone', ask: 'Verified, nobody on the ground yet.', empty: 'Every verified event has an officer.' },
@@ -35,8 +37,6 @@ type Ranger = { id: number; name: string; home_state: string | null; community?:
 
 const readMuted = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(MUTE_KEY) ?? '{}'); } catch { return {}; } };
 const writeMuted = (value: Record<string, number>) => { try { localStorage.setItem(MUTE_KEY, JSON.stringify(value)); } catch { /* kept for this visit only */ } };
-
-const STATE_TONE: Record<QueueEvent['rung'], string> = { report: 'text-unconfirmed', signal: 'text-unconfirmed', verified: 'text-danger', responding: 'text-warn', contained: 'text-ok' };
 
 export function QueuePage() {
   const { t } = useTranslation();
@@ -108,66 +108,65 @@ export function QueuePage() {
 
   const loading = incidents.isLoading;
   return (
-    <div className="mx-auto max-w-7xl">
-      <PageTitle title={t('nav.queue')} subtitle={t('ops.queue.subtitle2', 'What needs you, in the order it needs you.')} actions={<Link to="/ops/incidents/new" className="inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4">{t('ops.log.title', 'Log a report')}</Link>} />
-      {loading ? <Skeleton lines={6} /> : incidents.isError ? <LoadError message={t('ops.queue.error', 'The queue could not be loaded.')} onRetry={() => void incidents.refetch()} retryLabel={t('citizen.retry', 'Try again')} /> : (
-        <div className="grid gap-x-9 gap-y-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-          <div ref={list} className="min-w-0">
-            <div className="mb-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
-              <p className="text-ink-muted" role="status">{t('ops.q.summary', { need: needsYou(queue), late: lateCount(queue), defaultValue: '{{need}} need you · {{late}} running late' })}</p>
-              <div role="group" aria-label={t('ops.q.show', 'Show')} className="flex gap-5">
-                {(['all', 'late'] as const).map(id => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-11 border-b-2 pt-1 ${filter === id ? 'border-ink font-bold text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>{id === 'all' ? t('ops.q.f_all', 'Everything that needs me') : t('ops.q.f_late', 'Running late')}</button>)}
+    <div className="dwrap">
+      <div className="dtop">
+        <p>{t('ops.queue.subtitle2', 'What needs you, in the order it needs you.')}</p>
+        <Link to="/ops/incidents/new" className="tbtn pri">{t('ops.log.title', 'Log a report')}</Link>
+      </div>
+      {loading ? <div className="dpanel"><Skeleton label={t('ops.q.loading', 'Loading the queue')} /></div> : incidents.isError ? (
+        <StateCard title={t('ops.queue.error', 'The queue could not be loaded.')} action={<Btn pri onClick={() => void incidents.refetch()}>{t('citizen.retry', 'Try again')}</Btn>}>{t('ops.q.error_lim', 'Nothing is shown in its place. Satellite detections and the forecast are separate and still work.')}</StateCard>
+      ) : (
+        <div className="dgrid">
+          <div ref={list} className="dpanel">
+            <div className="qfilter">
+              <p role="status">{t('ops.q.summary', { need: needsYou(queue), late: lateCount(queue), defaultValue: '{{need}} need you · {{late}} running late' })}</p>
+              <div className="seg" role="group" aria-label={t('ops.q.show', 'Show')}>
+                {(['all', 'late'] as const).map(id => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{id === 'all' ? t('ops.q.f_all', 'Everything that needs me') : t('ops.q.f_late', 'Running late')}</button>)}
               </div>
             </div>
-            {(stations.isError || hotspots.isError) && <p className="mt-2 text-sm text-ink-muted">{t('ops.q.signals_off', 'Station and satellite signals could not be loaded, so Signals to check may be incomplete.')}</p>}
+            {(stations.isError || hotspots.isError) && <Block><p className="lim">{t('ops.q.signals_off', 'Station and satellite signals could not be loaded, so Signals to check may be incomplete.')}</p></Block>}
             {SECTIONS.map(section => (
-              <section key={section} aria-labelledby={`q-${section}`} className="mt-7">
-                <h2 id={`q-${section}`} className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-1.5 text-sm font-bold uppercase tracking-[0.09em]">
-                  {t(`ops.q.${section}.title`, COPY[section].title)} <span className="font-mono tracking-normal">{visible[section].length}</span>
-                  <span className="text-[0.9375rem] font-normal normal-case tracking-normal text-ink-muted">{t(`ops.q.${section}.ask`, COPY[section].ask)}</span>
-                </h2>
-                {visible[section].length === 0 ? <p className="py-3 text-ink-muted">{t(`ops.q.${section}.empty`, COPY[section].empty)}</p> : (
-                  <ul role="listbox" aria-label={t(`ops.q.${section}.title`, COPY[section].title)}>
-                    {shown[section].map(event => <Row key={event.key} event={event} selected={event.key === current?.key} onSelect={() => setSelectedKey(event.key)} />)}
+              <section key={section} aria-labelledby={`q-${section}`} className="blk">
+                <h3 id={`q-${section}`}>{t(`ops.q.${section}.title`, COPY[section].title)}<span className="n">{visible[section].length}</span></h3>
+                <p className="ask">{t(`ops.q.${section}.ask`, COPY[section].ask)}</p>
+                {visible[section].length === 0 ? <p className="lim">{t(`ops.q.${section}.empty`, COPY[section].empty)}</p> : (
+                  <ul role="listbox" aria-label={t(`ops.q.${section}.title`, COPY[section].title)} className="rows">
+                    {shown[section].map(event => <QRow key={event.key} event={event} selected={event.key === current?.key} onSelect={() => setSelectedKey(event.key)} />)}
                   </ul>)}
-                {visible[section].length > shown[section].length && <button type="button" onClick={() => setMore(value => ({ ...value, [section]: true }))} className="mt-2 min-h-11 font-semibold text-action underline underline-offset-4">{t('ops.q.more', { count: visible[section].length - shown[section].length, defaultValue: 'Show {{count}} more' })}</button>}
+                {visible[section].length > shown[section].length && <button type="button" onClick={() => setMore(value => ({ ...value, [section]: true }))} className="doclink">{t('ops.q.more', { count: visible[section].length - shown[section].length, defaultValue: 'Show {{count}} more' })}</button>}
               </section>))}
-            <p className="mt-6 text-sm text-ink-muted">{t('ops.q.keys', 'j and k move, v verifies, Enter opens the full case.')}</p>
+            <Advisory>{t('ops.q.keys', 'j and k move, v verifies, Enter opens the full case.')}</Advisory>
           </div>
-          <aside aria-label={t('ops.q.selected', 'Selected event')} className="min-w-0 lg:sticky lg:top-3 lg:self-start lg:border-l lg:border-line lg:pl-8">
-            {current ? <Detail event={current} incident={(incidents.data ?? []).find(item => item.id === current.incidentId)} rangers={rangers.data?.items ?? []} officer={officer} setOfficer={setOfficer} busy={busy}
+          <aside aria-label={t('ops.q.selected', 'Selected event')} className="dpanel stick">
+            {current ? <Reading contentKey={current.key}><Detail event={current} incident={(incidents.data ?? []).find(item => item.id === current.incidentId)} rangers={rangers.data?.items ?? []} officer={officer} setOfficer={setOfficer} busy={busy}
               message={message} problem={problem} onVerify={() => void verify(current)} onClose={(reason, note) => void close(current, reason, note)} onSend={() => void send(current)}
-              onOpenCheck={() => void openCheck(current)} onMute={() => mute(current.key)} onKeep={() => mute(`back:${current.key}`, 12)} />
-              : <p className="text-ink-muted">{t('ops.q.p.select', 'Select an event to see it here.')}</p>}
+              onOpenCheck={() => void openCheck(current)} onMute={() => mute(current.key)} onKeep={() => mute(`back:${current.key}`, 12)} /></Reading>
+              : <Block><p className="lim">{t('ops.q.p.select', 'Select an event to see it here.')}</p></Block>}
           </aside>
         </div>)}
     </div>
   );
 }
 
-function Row({ event, selected, onSelect }: { event: QueueEvent; selected: boolean; onSelect: () => void }) {
+function QRow({ event, selected, onSelect }: { event: QueueEvent; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation();
   const [n, unit] = ageParts(event.ageMin);
+  const assessment = event.facts.assessment ? `${listStatusText(event.facts.assessment)}${event.facts.assessment === 'COMPLETED' && mediaCheckSuffix(event.facts.mediaIntegrity, t) ? ` · ${mediaCheckSuffix(event.facts.mediaIntegrity, t)}` : ''}` : '';
+  // The row is the option itself (a listbox), so it holds no button; Space selects, Enter opens the case (handled for the whole screen).
   return (
-    <li role="option" aria-selected={selected} tabIndex={0} onClick={onSelect} onKeyDown={key => { if (key.key === ' ') { key.preventDefault(); onSelect(); } }}
-      className={`grid cursor-pointer grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 border-b border-line py-3 pr-2 sm:grid-cols-[4.75rem_minmax(0,1fr)] sm:gap-x-4 ${selected ? 'bg-surface-2 shadow-[-0.625rem_0_0_var(--color-surface-2)]' : 'hover:bg-surface-2/60'}`}>
-      <div className="pt-0.5 text-right font-mono leading-none">
-        <b className={`block text-xl font-medium tracking-tight sm:text-2xl ${event.late ? 'text-warn' : ''}`}>{n}</b>
-        <small className="text-[0.6875rem] uppercase tracking-wider text-ink-muted">{t(`ops.q.u.${unit}`, unit)}</small>
-      </div>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-2.5">
-          <span className="text-base font-bold [overflow-wrap:anywhere]">{event.place}</span>
-          {event.community && <span className="text-ink-muted">{event.community}</span>}
-          <span className={`inline-flex items-baseline gap-1.5 text-sm font-bold ${STATE_TONE[event.rung]}`}><span aria-hidden="true" className={`inline-block size-[7px] bg-current ${event.rung === 'signal' ? 'rotate-45' : ''}`} />{t(`ops.q.s.${event.rung}`, STATE_WORD[event.rung])}</span>
-          {event.late && <span className="text-sm font-bold text-warn">{t('ops.q.late', 'Running late')}</span>}
-        </div>
-        <p className="mt-0.5">{trustLine(event, t)}</p>
-        {event.facts.assessment && <p className="text-sm text-ink-muted">{listStatusText(event.facts.assessment)}{event.facts.assessment === 'COMPLETED' && mediaCheckSuffix(event.facts.mediaIntegrity, t) ? ` · ${mediaCheckSuffix(event.facts.mediaIntegrity, t)}` : ''}</p>}
-      </div>
+    <li role="option" aria-selected={selected} tabIndex={0} onClick={onSelect} onKeyDown={key => { if (key.key === ' ') { key.preventDefault(); onSelect(); } }} className="row q">
+      <span className="kmk"><i className={`qm ${event.rung}`} aria-hidden="true" /></span>
+      <span className="nm">
+        <span style={{ overflowWrap: 'anywhere' }}>{event.place}</span>{event.community && <> · {event.community}</>}
+        <small>{t(`ops.q.s.${event.rung}`, STATE_WORD[event.rung])}{isUnconfirmed(event) ? ` · ${t('ops.q.not_confirmed', 'not confirmed')}` : ''}</small>
+        <small style={{ color: 'var(--c-ink)' }}>{trustLine(event, t)}</small>
+        {assessment && <small>{assessment}</small>}
+      </span>
+      <span className="rt"><b>{n} {t(`ops.q.u.${unit}`, unit)}</b>{event.late ? t('ops.q.late', 'Running late') : ''}</span>
     </li>
   );
 }
+const isUnconfirmed = (event: QueueEvent) => event.rung === 'report' || event.rung === 'signal';
 
 type T = TFunction;
 function trustLine(event: QueueEvent, t: T): string {
@@ -196,68 +195,63 @@ type DetailProps = {
 function Detail(p: DetailProps) {
   const { t } = useTranslation();
   const { event, incident } = p;
-  const go = 'inline-flex min-h-11 items-center font-bold text-action underline decoration-2 underline-offset-4 disabled:opacity-50';
-  const alt = 'inline-flex min-h-11 items-center underline decoration-ink-muted underline-offset-4 disabled:opacity-50';
   const sourceWord = incident ? t(`ops.q.src.${incident.source}`, SOURCE_WORD[incident.source] ?? incident.source) : '';
+  const full = event.incidentId ? <Link className="doclink" to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')}</Link> : null;
+  const eye = `${t(`ops.q.s.${event.rung}`, STATE_WORD[event.rung])}${isUnconfirmed(event) ? ` · ${t('ops.q.not_confirmed', 'not confirmed')}` : ''}`;
   return (
-    <div className="space-y-5">
-      <div>
-        <p className={`inline-flex items-baseline gap-1.5 text-sm font-bold ${STATE_TONE[event.rung]}`}><span aria-hidden="true" className={`inline-block size-[7px] bg-current ${event.rung === 'signal' ? 'rotate-45' : ''}`} />{t(`ops.q.s.${event.rung}`, STATE_WORD[event.rung])}</p>
-        <h2 className="mt-1 text-[1.375rem] leading-snug [overflow-wrap:anywhere]">{event.place}</h2>
-        <p className="text-ink-muted">{[event.community, ageText(new Date(Date.now() - event.ageMin * 60_000).toISOString()), event.incidentId ? `#${event.incidentId}` : null].filter(Boolean).join(' · ')}</p>
-      </div>
-      {p.message && <Notice kind="success">{p.message}</Notice>}
-      {p.problem && <Notice kind="danger">{p.problem}</Notice>}
+    <>
+      <Head eye={eye} title={event.place}>
+        <p className="lim">{[event.community, ageText(new Date(Date.now() - event.ageMin * 60_000).toISOString()), event.incidentId ? `#${event.incidentId}` : null].filter(Boolean).join(' · ')}</p>
+      </Head>
+      {(p.message || p.problem) && <Block>{p.message && <Msg kind="success">{p.message}</Msg>}{p.problem && <Msg kind="danger">{p.problem}</Msg>}</Block>}
 
-      <section>
-        <h3 className="mb-1.5 text-xs font-bold uppercase tracking-[0.09em] text-ink-muted">{t('ops.q.p.know', 'What we know')}</h3>
-        <ul className="divide-y divide-line">
-          <li className="py-1.5">{trustLine(event, t)}</li>
-          {incident?.notes && <li className="whitespace-pre-wrap py-1.5">{incident.notes}</li>}
-          {incident && <li className="py-1.5 text-ink-muted">{t('ops.q.p.source', { who: sourceWord, when: ageText(incident.created_at), defaultValue: 'Source: {{who}}, {{when}}' })}</li>}
-          {event.links.length > 0 && <li className="py-1.5">{t('ops.q.p.linked', 'Possibly the same event')}: {event.links.map(id => <Link key={id} to={`/ops/incidents/${id}`} className="mr-2 font-bold underline">#{id}</Link>)}</li>}
-          {event.lat != null && event.lon != null && <li className="py-1.5 font-mono text-sm text-ink-muted">{event.lat.toFixed(4)}, {event.lon.toFixed(4)} · <Link to="/ops/map" className="font-sans underline">{t('nav.map')}</Link></li>}
-        </ul>
-      </section>
+      <Block label={t('ops.q.p.know', 'What we know')}>
+        <p>{trustLine(event, t)}</p>
+        {incident?.notes && <p style={{ whiteSpace: 'pre-wrap' }}>{incident.notes}</p>}
+        {incident && <p className="lim">{t('ops.q.p.source', { who: sourceWord, when: ageText(incident.created_at), defaultValue: 'Source: {{who}}, {{when}}' })}</p>}
+        {event.links.length > 0 && <p>{t('ops.q.p.linked', 'Possibly the same event')}: {event.links.map(id => <Link key={id} to={`/ops/incidents/${id}`} className="doclink" style={{ marginRight: 8 }}>#{id}</Link>)}</p>}
+        {event.lat != null && event.lon != null && <p className="lim" style={{ fontVariantNumeric: 'tabular-nums' }}>{event.lat.toFixed(4)}, {event.lon.toFixed(4)} · <Link to="/ops/map" className="doclink">{t('nav.map')}</Link></p>}
+      </Block>
 
-      <section>
-        <h3 className="mb-1.5 text-xs font-bold uppercase tracking-[0.09em] text-ink-muted">{t('ops.q.p.move', 'Your move')}</h3>
+      <Block label={t('ops.q.p.move', 'Your move')}>
         {event.section === 'decide' && (<>
-          <div className="flex flex-wrap items-baseline gap-x-6">
-            <button type="button" className={go} disabled={p.busy} onClick={p.onVerify}>{t('ops.q.a.verify', 'Verify')} →</button>
-            <Link className={alt} to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')}</Link>
-          </div>
-          <p className="mt-3 text-ink-muted">{t('ops.q.a.not', 'Not confirmed, because:')}
-            {NOT_CONFIRMED.map(item => <button key={item.id} type="button" disabled={p.busy} onClick={() => p.onClose(item.reason, item.note)} className="ml-4 min-h-11 text-ink underline decoration-ink-muted underline-offset-4 disabled:opacity-50">{t(`ops.q.r.${item.id}`, REASON_WORD[item.id])}</button>)}</p>
+          <Acts>
+            <Press pri disabled={p.busy} onClick={p.onVerify}>{t('ops.q.a.verify', 'Verify')} →</Press>
+            {event.incidentId ? <Link className="btn" to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')}</Link> : <span />}
+          </Acts>
+          <div className="not-row"><span>{t('ops.q.a.not', 'Not confirmed, because:')}</span>
+            {NOT_CONFIRMED.map(item => <button key={item.id} type="button" disabled={p.busy} onClick={() => p.onClose(item.reason, item.note)} className="doclink">{t(`ops.q.r.${item.id}`, REASON_WORD[item.id])}</button>)}</div>
         </>)}
         {(event.section === 'send' || event.section === 'decide') && (
-          <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-            <label htmlFor="q-officer" className="text-ink-muted">{event.assignmentId ? t('ops.change_officer', 'Change officer') : t('ops.choose_officer', 'Assign an officer')}</label>
-            <select id="q-officer" value={p.officer} onChange={e => p.setOfficer(e.target.value)} className="min-h-11 max-w-full border-0 border-b border-ink-muted bg-transparent text-ink">
+          <div style={{ marginTop: event.section === 'decide' ? 14 : 0 }}>
+            <Pick label={event.assignmentId ? t('ops.change_officer', 'Change officer') : t('ops.choose_officer', 'Assign an officer')} value={p.officer} onChange={e => p.setOfficer(e.target.value)}>
               <option value="">{t('citizen.report.choose', 'Choose')}</option>{p.rangers.map(r => <option key={r.id} value={r.id}>{r.name}{r.community ? ` · ${r.community}` : ''}</option>)}
-            </select>
-            <button type="button" className={go} disabled={p.busy || !p.officer || (event.section === 'decide' && !event.incidentId)} onClick={p.onSend}>{t('ops.q.a.send', 'Send')} →</button>
+            </Pick>
+            <Press pri disabled={p.busy || !p.officer || (event.section === 'decide' && !event.incidentId)} onClick={p.onSend}>{t('ops.q.a.send', 'Send')} →</Press>
           </div>)}
-        {event.section === 'send' && <div className="mt-2"><Link className={alt} to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')}</Link></div>}
-        {event.section === 'back' && (
-          <div className="flex flex-wrap items-baseline gap-x-6">
-            <button type="button" className={go} disabled={p.busy} onClick={() => p.onClose('resolved', '')}>{t('ops.q.a.resolve', 'Close as resolved')} →</button>
-            <button type="button" className={alt} onClick={p.onKeep}>{t('ops.q.a.keep', 'Keep watching')}</button>
-            <Link className={alt} to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')}</Link>
-          </div>)}
-        {event.section === 'watch' && <Link className={go} to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')} →</Link>}
-        {event.section === 'signals' && (<>
-          <div className="flex flex-wrap items-baseline gap-x-6">
-            {event.kind === 'station' && <button type="button" className={go} disabled={p.busy} onClick={p.onOpenCheck}>{t('ops.q.a.check', 'Open a check')} →</button>}
-            {event.kind === 'cluster' && <Link className={go} to="/ops/satellite">{t('ops.q.a.satellite', 'See it on the Satellite page')} →</Link>}
-            {event.kind === 'station' && <Link className={alt} to={`/ops/stations/${event.stationId}`}>{t('ops.q.a.station', 'Open the station')}</Link>}
-            {event.facts.nearIncident && <Link className={alt} to={`/ops/incidents/${event.facts.nearIncident}`}>#{event.facts.nearIncident}</Link>}
-            <button type="button" className={alt} onClick={p.onMute}>{t('ops.q.a.mute', 'Not an issue')}</button>
-          </div>
-          <p className="mt-2 text-sm text-ink-muted">{t('ops.q.a.check_hint', 'A check makes an unverified incident from this signal. It is not called a fire. "Not an issue" hides it on this device for 6 hours.')}</p>
+        {event.section === 'send' && <div className="links">{full}</div>}
+        {event.section === 'back' && (<>
+          <Acts>
+            <Press pri disabled={p.busy} onClick={() => p.onClose('resolved', '')}>{t('ops.q.a.resolve', 'Close as resolved')} →</Press>
+            <Press onClick={p.onKeep}>{t('ops.q.a.keep', 'Keep watching')}</Press>
+          </Acts>
+          <div className="links">{full}</div>
         </>)}
-      </section>
-      <p className="border-t border-line pt-3 text-sm text-ink-muted">{t('ops.q.p.foot', 'Nothing becomes verified by itself. Verifying and alerting the public are separate steps.')}</p>
-    </div>
+        {event.section === 'watch' && <Acts><Link className="btn pri" to={`/ops/incidents/${event.incidentId}`}>{t('ops.q.a.open', 'Open the full case')} →</Link><span /></Acts>}
+        {event.section === 'signals' && (<>
+          <Acts>
+            {event.kind === 'station' && <Press pri disabled={p.busy} onClick={p.onOpenCheck}>{t('ops.q.a.check', 'Open a check')} →</Press>}
+            {event.kind === 'cluster' && <Link className="btn pri" to="/ops/satellite">{t('ops.q.a.satellite', 'See it on the Satellite page')} →</Link>}
+            <Press onClick={p.onMute}>{t('ops.q.a.mute', 'Not an issue')}</Press>
+          </Acts>
+          <div className="links">
+            {event.kind === 'station' && <Link className="doclink" to={`/ops/stations/${event.stationId}`}>{t('ops.q.a.station', 'Open the station')}</Link>}
+            {event.facts.nearIncident && <Link className="doclink" to={`/ops/incidents/${event.facts.nearIncident}`}>#{event.facts.nearIncident}</Link>}
+          </div>
+          <p className="lim" style={{ marginTop: 8 }}>{t('ops.q.a.check_hint', 'A check makes an unverified incident from this signal. It is not called a fire. "Not an issue" hides it on this device for 6 hours.')}</p>
+        </>)}
+      </Block>
+      <Advisory>{t('ops.q.p.foot', 'Nothing becomes verified by itself. Verifying and alerting the public are separate steps.')}</Advisory>
+    </>
   );
 }

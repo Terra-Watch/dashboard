@@ -16,7 +16,7 @@ test.describe('Installed app', () => {
     });
     expect(kept.shell).toMatch(/^terrawatch-shell-[0-9a-f]{10}$/);
     expect(kept.keys.some(path => /^\/assets\/index-.*\.js$/.test(path))).toBe(true);
-    expect(kept.keys.some(path => /^\/assets\/ThemeMenu-.*\.js$/.test(path))).toBe(true);   // a screen chunk, ready before it is opened
+    expect(kept.keys.some(path => /^\/assets\/LandingPage-.*\.js$/.test(path))).toBe(true);   // a screen chunk, ready before it is opened
     expect(kept.keys.some(path => /MapView|maplibre-gl-worker/.test(path))).toBe(false);     // the map code waits until it is needed
 
     await context.setOffline(true);
@@ -34,8 +34,10 @@ test.describe('Installed app', () => {
     await page.unroute('**/api/**');
     await context.setOffline(true);
     await page.goto('/field/tasks');
-    await expect(page.getByRole('navigation', { name: 'Main navigation' }).first()).toBeVisible();
-    await expect(page.getByText('Offline').first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Sections' }).first()).toBeVisible();
+    // Redesign: the shell marks itself offline (class on the root and the rail's state word), not a visible text node.
+    await expect(page.locator('.tw-root.offline')).toBeVisible();
+    await expect(page.getByText('Offline').first()).toBeAttached();
   });
 
   test('private screens and API answers are never stored by the worker', async ({ page }) => {
@@ -44,7 +46,7 @@ test.describe('Installed app', () => {
     await page.goto('/citizen/near-me');
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Near me' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Near me', level: 1 })).toBeVisible();
     const stored = await page.evaluate(async () => {
       const all: string[] = [];
       for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) all.push(new URL(request.url).pathname);

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../../app/http';
-import { Button } from '../../ui/Button';
-import { Notice } from '../../ui/Notice';
+import { Note } from './parts';
 
 const toBytes = (value: string) => { const pad = '='.repeat((4 - (value.length % 4)) % 4); const raw = atob((value + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, ch => ch.charCodeAt(0)); };
 
@@ -12,7 +11,7 @@ export function PushToggle({ state, staff = false }: { state?: string; staff?: b
   const supported = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const [on, setOn] = useState(false); const [busy, setBusy] = useState(false); const [problem, setProblem] = useState('');
   useEffect(() => { if (!supported) return; void navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => setOn(Boolean(sub))).catch(() => undefined); }, [supported]);
-  if (!supported) return <p className="text-sm text-ink-muted">{t('citizen.push.unsupported', 'This browser cannot show alerts. On an iPhone, add TerraWatch to the Home Screen first, then open it from there.')}</p>;
+  if (!supported) return <p className="cz-lim">{t('citizen.push.unsupported', 'This browser cannot show alerts. On an iPhone, add TerraWatch to the Home Screen first, then open it from there.')}</p>;
 
   async function turnOn() {
     setBusy(true); setProblem('');
@@ -39,12 +38,12 @@ export function PushToggle({ state, staff = false }: { state?: string; staff?: b
   }
 
   return (
-    <div className="space-y-2">
-      {problem && <Notice kind="warning">{problem}</Notice>}
-      <p className="text-sm text-ink-muted">{staff ? (on ? t('staff.push.on', 'This device will get a message for your own alerts: new reports, tasks and field checks.') : t('staff.push.explain', 'Get a message on this device for your own alerts: new reports, tasks and field checks. The message never contains report text.'))
+    <div className="cz-stack">
+      {problem && <Note kind="warning">{problem}</Note>}
+      <p className="cz-lim">{staff ? (on ? t('staff.push.on', 'This device will get a message for your own alerts: new reports, tasks and field checks.') : t('staff.push.explain', 'Get a message on this device for your own alerts: new reports, tasks and field checks. The message never contains report text.'))
         : on ? t('citizen.push.on', 'This phone will get a message when officials confirm a fire in your state, and when officials ask about your report.') : t('citizen.push.explain', 'Get a message on this phone when officials confirm a fire in your state, or ask about your report. Only confirmed fires, never unchecked reports.')}</p>
-      {on ? <Button variant="secondary" loading={busy} onClick={() => void turnOff()}>{t('citizen.push.turn_off', 'Turn off alerts on this phone')}</Button>
-        : <Button loading={busy} onClick={() => void turnOn()}>{t('citizen.push.turn_on', 'Turn on alerts on this phone')}</Button>}
+      {on ? <button type="button" className="btn" disabled={busy} aria-busy={busy || undefined} onClick={() => void turnOff()}>{t('citizen.push.turn_off', 'Turn off alerts on this phone')}</button>
+        : <button type="button" className="btn pri" disabled={busy} aria-busy={busy || undefined} onClick={() => void turnOn()}>{t('citizen.push.turn_on', 'Turn on alerts on this phone')}</button>}
     </div>
   );
 }

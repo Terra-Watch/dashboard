@@ -1,11 +1,3 @@
-// Translations are first drafts and need review by native speakers before launch (tracked in docs/design/decisions.md).
-export const LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'hi', label: 'हिन्दी' },
-  { code: 'or', label: 'ଓଡ଼ିଆ' },
-] as const;
-export type LanguageCode = (typeof LANGUAGES)[number]['code'];
-
 export const resources = {
   en: { translation: {
     app: { skip: 'Skip to main content', name: 'TerraWatch', signin: 'Sign in', signout: 'Sign out', language: 'Language', menu: 'Main navigation', theme: 'Theme' },
@@ -34,43 +26,8 @@ export const resources = {
       data: { title: 'Your data', q1: 'What is stored?', a1: 'Your name, email, the reports you send (place, time, text, photos) and what staff record about them. Passwords are stored only as a salted hash.', q2: 'Who can see it?', a2: 'Staff whose area covers your report, and administrators. The public never sees your name, your exact location or unchecked reports.' },
       footer: { sources: 'Data sources: NASA FIRMS (satellite detections), Copernicus ERA5 (weather), OpenStreetMap contributors and Protomaps (maps).' } },
     rung: { signal: 'Satellite signal', report: 'Reported · not yet checked', verified: 'Verified', responding: 'Responding', contained: 'Contained', closed: 'Closed' },
-    nav: { home: 'Home', near_me: 'Near me', report: 'Report', my_reports: 'My reports', community: 'Community', account: 'Account', queue: 'Queue', stations: 'Stations', satellite: 'Satellite', map: 'Map', field: 'Field', notices: 'Notices', forecast: 'Fire forecast', outlook: 'Spread outlook', tasks: 'Tasks', capture: 'Capture', me: 'Me' },
+    rail: { home: 'Home', near_me: 'Near me', report: 'Report', community: 'Community', account: 'Account', queue: 'Queue', map: 'Map', fires: 'Fires', stations: 'Stations', forecast: 'Forecast', outlook: 'Spread outlook', around: 'Around me', field: 'Field teams', notices: 'Notices', plans: 'Plans', tasks: 'Around me', capture: 'Record', more: 'More', sections: 'Sections' },
+    nav: { home: 'Home', near_me: 'Near me', report: 'Report', my_reports: 'My reports', community: 'Community', account: 'Account', queue: 'Queue', stations: 'Stations', satellite: 'Satellite', map: 'Map', field: 'Field', notices: 'Notices', forecast: 'Fire forecast', outlook: 'Spread outlook', tasks: 'Tasks', around: 'Around me', capture: 'Capture', me: 'Me' },
     basemap: { label: 'Basemap', map: 'Map', satellite: 'Satellite', offline_notice: 'Satellite tiles are not available offline. Switching to map.' },
-  } },
-  hi: { translation: {
-    app: { skip: 'मुख्य सामग्री पर जाएँ', name: 'TerraWatch', signin: 'साइन इन', signout: 'साइन आउट', language: 'भाषा', menu: 'मुख्य नेविगेशन', theme: 'थीम' },
-    conn: { online: 'ऑनलाइन', offline: 'ऑफ़लाइन', waiting_one: 'ऑफ़लाइन · {{count}} आइटम भेजने के लिए प्रतीक्षा में', waiting_other: 'ऑफ़लाइन · {{count}} आइटम भेजने के लिए प्रतीक्षा में' },
-    auth: { title: 'साइन इन', subtitle: 'अपने TerraWatch खाते का ईमेल पता उपयोग करें।', email: 'ईमेल', password: 'पासवर्ड', show: 'पासवर्ड दिखाएँ', hide: 'पासवर्ड छिपाएँ', submit: 'साइन इन', forgot_link: 'पासवर्ड भूल गए?', create: 'नागरिक खाता बनाएँ', staffnote: 'कर्मचारी खाते व्यवस्थापक द्वारा बनाए जाते हैं।', invalid: 'ईमेल या पासवर्ड सही नहीं है।', locked: 'बहुत अधिक प्रयास। कुछ मिनट बाद फिर कोशिश करें।', network: 'सर्वर तक नहीं पहुँच सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।', other: 'कुछ गड़बड़ हो गई। फिर कोशिश करें।', required: 'अपना ईमेल और पासवर्ड दर्ज करें।',
-      register: { title: 'नागरिक खाता बनाएँ', name: 'आपका नाम', rules: 'कम से कम 10 अक्षर। आम पासवर्ड और अपना ईमेल पता न रखें।', consent: 'मैंने गोपनीयता सूचना पढ़ ली है और सहमत हूँ कि TerraWatch मेरी रिपोर्ट और खाते की जानकारी सहेजेगा।', submit: 'खाता बनाएँ', have: 'पहले से खाता है? साइन इन करें', consent_needed: 'आगे बढ़ने के लिए कृपया गोपनीयता सूचना स्वीकार करें।' },
-      forgot: { title: 'पासवर्ड रीसेट करें', body: 'अपने खाते का ईमेल दर्ज करें। यदि ईमेल सेवा चालू है तो हम 60 मिनट तक चलने वाला लिंक भेजेंगे।', submit: 'रीसेट लिंक भेजें', done_email: 'यदि इस ईमेल का खाता है, तो रीसेट लिंक भेजा जा रहा है।', done_unavailable: 'ईमेल से पासवर्ड रीसेट अभी उपलब्ध नहीं है। अपने व्यवस्थापक से रीसेट करवाएँ।', back: 'साइन इन पर वापस जाएँ' },
-      reset: { title: 'नया पासवर्ड चुनें', new: 'नया पासवर्ड', submit: 'नया पासवर्ड सहेजें', done: 'आपका पासवर्ड बदल गया है। नए पासवर्ड से साइन इन करें।', invalid: 'यह रीसेट लिंक अमान्य है या समाप्त हो चुका है। नया लिंक माँगें।' } },
-    landing: {
-      nav: { features: 'यह क्या करता है', how: 'यह कैसे काम करता है', privacy: 'आपका डेटा' },
-      hero: { title: 'आग को जल्दी देखें। जल्दी जाँचें। मिलकर कार्रवाई करें।', body: 'TerraWatch समुदायों को जंगल की आग की रिपोर्ट करने और वन कर्मचारियों को उसे सत्यापित कर सही लोगों को भेजने में मदद करता है। हर दावा बताता है कि हम कितने निश्चित हैं, और उसे केवल कोई व्यक्ति ही आगे बढ़ा सकता है।', report: 'आग की रिपोर्ट करें', signin: 'साइन इन', status_none: 'सार्वजनिक मानचित्र डेटा अभी उपलब्ध नहीं है।', emergency: 'यदि किसी की जान को ख़तरा है, तो पहले आपातकालीन सेवाओं को कॉल करें।' },
-      ladder: { title: 'एक रिपोर्ट का सफ़र देखें', intro: 'आग का दावा निश्चितता की सीढ़ी चढ़ता है। उसे केवल लोग ऊपर ले जाते हैं।', play: 'चलाएँ', pause: 'रोकें', next: 'अगला चरण', prev: 'पिछला चरण' },
-      roles: { title: 'आप क्या कर सकते हैं', citizen: { name: 'नागरिक', tagline: 'रिपोर्ट करें, पीछा करें, जानकारी रखें' }, control_room: { name: 'कंट्रोल रूम', tagline: 'छाँटें, निर्देश दें, सूचित करें' }, field: { name: 'रेंज अधिकारी', tagline: 'काम जानें, तथ्य दर्ज करें' } },
-      privacy: { title: 'जनता क्या देखती है, और कर्मचारी क्या देखते हैं', public: 'सार्वजनिक दृश्य', staff: 'कर्मचारी दृश्य' },
-      how: { title: 'रिपोर्ट कैसे संभाली जाती है' }, data: { title: 'आपका डेटा' } },
-    rung: { signal: 'उपग्रह संकेत', report: 'रिपोर्ट किया गया · अभी जाँच नहीं हुई', verified: 'सत्यापित', responding: 'कार्रवाई जारी', contained: 'नियंत्रित', closed: 'बंद' },
-    nav: { home: 'होम', near_me: 'मेरे पास', report: 'रिपोर्ट करें', my_reports: 'मेरी रिपोर्ट', community: 'समुदाय', account: 'खाता', queue: 'कतार', stations: 'निगरानी केंद्र', satellite: 'उपग्रह', map: 'नक्शा', field: 'फ़ील्ड', notices: 'सूचनाएँ', forecast: 'आग का पूर्वानुमान', outlook: 'आग का अनुमान', tasks: 'कार्य', capture: 'फ़ोटो लें', me: 'मेरा' },
-    basemap: { label: 'बेस मैप', map: 'नक्शा', satellite: 'उपग्रह', offline_notice: 'उपग्रह टाइलें ऑफ़लाइन उपलब्ध नहीं हैं। नक्शे पर जा रहे हैं।' },
-  } },
-  or: { translation: {
-    app: { skip: 'ମୁଖ୍ୟ ବିଷୟବସ୍ତୁକୁ ଯାଆନ୍ତୁ', name: 'TerraWatch', signin: 'ସାଇନ୍ ଇନ୍', signout: 'ସାଇନ୍ ଆଉଟ୍', language: 'ଭାଷା', menu: 'ମୁଖ୍ୟ ନାଭିଗେସନ୍', theme: 'ଥିମ୍' },
-    conn: { online: 'ଅନଲାଇନ୍', offline: 'ଅଫଲାଇନ୍', waiting_one: 'ଅଫଲାଇନ୍ · {{count}} ଟି ପଠାଇବାକୁ ଅପେକ୍ଷାରତ', waiting_other: 'ଅଫଲାଇନ୍ · {{count}} ଟି ପଠାଇବାକୁ ଅପେକ୍ଷାରତ' },
-    auth: { title: 'ସାଇନ୍ ଇନ୍', subtitle: 'ଆପଣଙ୍କ TerraWatch ଖାତାର ଇମେଲ୍ ଠିକଣା ବ୍ୟବହାର କରନ୍ତୁ।', email: 'ଇମେଲ୍', password: 'ପାସୱାର୍ଡ', show: 'ପାସୱାର୍ଡ ଦେଖାନ୍ତୁ', hide: 'ପାସୱାର୍ଡ ଲୁଚାନ୍ତୁ', submit: 'ସାଇନ୍ ଇନ୍', forgot_link: 'ପାସୱାର୍ଡ ଭୁଲିଗଲେ?', create: 'ନାଗରିକ ଖାତା ତିଆରି କରନ୍ତୁ', staffnote: 'କର୍ମଚାରୀ ଖାତା ପ୍ରଶାସକଙ୍କ ଦ୍ୱାରା ତିଆରି ହୁଏ।', invalid: 'ଇମେଲ୍ କିମ୍ବା ପାସୱାର୍ଡ ଠିକ୍ ନୁହେଁ।', locked: 'ବହୁତ ଥର ଚେଷ୍ଟା ହୋଇଛି। କିଛି ମିନିଟ୍ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', network: 'ସର୍ଭରକୁ ପହଞ୍ଚିପାରିଲୁ ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', other: 'କିଛି ଭୁଲ ହୋଇଗଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', required: 'ଆପଣଙ୍କ ଇମେଲ୍ ଓ ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।',
-      register: { title: 'ନାଗରିକ ଖାତା ତିଆରି କରନ୍ତୁ', name: 'ଆପଣଙ୍କ ନାମ', rules: 'ଅତିକମରେ 10 ଅକ୍ଷର। ସାଧାରଣ ପାସୱାର୍ଡ ଓ ନିଜ ଇମେଲ୍ ବ୍ୟବହାର କରନ୍ତୁ ନାହିଁ।', consent: 'ମୁଁ ଗୋପନୀୟତା ବିଜ୍ଞପ୍ତି ପଢ଼ିଛି ଏବଂ TerraWatch ମୋ ରିପୋର୍ଟ ଓ ଖାତା ସୂଚନା ସଂରକ୍ଷଣ କରିବାକୁ ରାଜି।', submit: 'ଖାତା ତିଆରି କରନ୍ତୁ', have: 'ଆଗରୁ ଖାତା ଅଛି? ସାଇନ୍ ଇନ୍ କରନ୍ତୁ', consent_needed: 'ଆଗକୁ ବଢ଼ିବାକୁ ଦୟାକରି ଗୋପନୀୟତା ବିଜ୍ଞପ୍ତି ଗ୍ରହଣ କରନ୍ତୁ।' },
-      forgot: { title: 'ପାସୱାର୍ଡ ରିସେଟ୍ କରନ୍ତୁ', body: 'ଆପଣଙ୍କ ଖାତାର ଇମେଲ୍ ଦିଅନ୍ତୁ। ଇମେଲ୍ ସେବା ଚାଲୁ ଥିଲେ ଆମେ 60 ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ ଚାଲୁଥିବା ଲିଙ୍କ୍ ପଠାଇବୁ।', submit: 'ରିସେଟ୍ ଲିଙ୍କ୍ ପଠାନ୍ତୁ', done_email: 'ଏହି ଇମେଲ୍ ପାଇଁ ଖାତା ଥିଲେ, ରିସେଟ୍ ଲିଙ୍କ୍ ପଠାଯାଉଛି।', done_unavailable: 'ଇମେଲ୍ ଦ୍ୱାରା ପାସୱାର୍ଡ ରିସେଟ୍ ବର୍ତ୍ତମାନ ଉପଲବ୍ଧ ନାହିଁ। ଆପଣଙ୍କ ପ୍ରଶାସକଙ୍କୁ ରିସେଟ୍ କରିବାକୁ କୁହନ୍ତୁ।', back: 'ସାଇନ୍ ଇନ୍ କୁ ଫେରନ୍ତୁ' },
-      reset: { title: 'ନୂଆ ପାସୱାର୍ଡ ବାଛନ୍ତୁ', new: 'ନୂଆ ପାସୱାର୍ଡ', submit: 'ନୂଆ ପାସୱାର୍ଡ ସଂରକ୍ଷଣ କରନ୍ତୁ', done: 'ଆପଣଙ୍କ ପାସୱାର୍ଡ ବଦଳିଛି। ନୂଆ ପାସୱାର୍ଡରେ ସାଇନ୍ ଇନ୍ କରନ୍ତୁ।', invalid: 'ଏହି ରିସେଟ୍ ଲିଙ୍କ୍ ଅବୈଧ କିମ୍ବା ମିଆଦ ଶେଷ ହୋଇଛି। ନୂଆ ଲିଙ୍କ୍ ମାଗନ୍ତୁ।' } },
-    landing: {
-      nav: { features: 'ଏହା କ’ଣ କରେ', how: 'ଏହା କିପରି କାମ କରେ', privacy: 'ଆପଣଙ୍କ ତଥ୍ୟ' },
-      hero: { title: 'ନିଆଁକୁ ଶୀଘ୍ର ଦେଖନ୍ତୁ। ଶୀଘ୍ର ଯାଞ୍ଚ କରନ୍ତୁ। ମିଳିମିଶି କାର୍ଯ୍ୟ କରନ୍ତୁ।', body: 'TerraWatch ସମ୍ପ୍ରଦାୟକୁ ଜଙ୍ଗଲ ନିଆଁର ରିପୋର୍ଟ କରିବାରେ ଏବଂ ବନ କର୍ମଚାରୀଙ୍କୁ ତାହା ଯାଞ୍ଚ କରି ଠିକ୍ ଲୋକଙ୍କୁ ପଠାଇବାରେ ସାହାଯ୍ୟ କରେ। ପ୍ରତ୍ୟେକ ଦାବି ଆମେ କେତେ ନିଶ୍ଚିତ ତାହା ଦେଖାଏ, ଏବଂ କେବଳ ଜଣେ ବ୍ୟକ୍ତି ହିଁ ତାହାକୁ ଉପରକୁ ନେଇପାରେ।', report: 'ନିଆଁର ରିପୋର୍ଟ କରନ୍ତୁ', signin: 'ସାଇନ୍ ଇନ୍', status_none: 'ସାର୍ବଜନୀନ ମାନଚିତ୍ର ତଥ୍ୟ ଏପର୍ଯ୍ୟନ୍ତ ଉପଲବ୍ଧ ନାହିଁ।', emergency: 'କାହାର ବିପଦ ଥିଲେ, ପ୍ରଥମେ ଜରୁରୀକାଳୀନ ସେବାକୁ ଫୋନ୍ କରନ୍ତୁ।' },
-      ladder: { title: 'ଏକ ରିପୋର୍ଟର ଯାତ୍ରା ଦେଖନ୍ତୁ', intro: 'ନିଆଁ ଦାବି ନିଶ୍ଚିତତାର ଭୂଆଣିରେ ଚଢ଼େ। ତାହାକୁ କେବଳ ଲୋକମାନେ ଉପରକୁ ନିଅନ୍ତି।', play: 'ଚଲାନ୍ତୁ', pause: 'ବିରତି', next: 'ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ', prev: 'ପୂର୍ବ ପଦକ୍ଷେପ' },
-      roles: { title: 'ଆପଣ କ’ଣ କରିପାରିବେ', citizen: { name: 'ନାଗରିକ', tagline: 'ରିପୋର୍ଟ କରନ୍ତୁ, ଅନୁସରଣ କରନ୍ତୁ, ସୂଚିତ ରୁହନ୍ତୁ' }, control_room: { name: 'କଣ୍ଟ୍ରୋଲ ରୁମ୍', tagline: 'ବାଛନ୍ତୁ, ନିର୍ଦ୍ଦେଶ ଦିଅନ୍ତୁ, ଜଣାନ୍ତୁ' }, field: { name: 'ରେଞ୍ଜ ଅଫିସର', tagline: 'କାମ ଜାଣନ୍ତୁ, ତଥ୍ୟ ଲେଖନ୍ତୁ' } },
-      privacy: { title: 'ଜନତା କ’ଣ ଦେଖନ୍ତି, ଏବଂ କର୍ମଚାରୀ କ’ଣ ଦେଖନ୍ତି', public: 'ସାର୍ବଜନୀନ ଦୃଶ୍ୟ', staff: 'କର୍ମଚାରୀ ଦୃଶ୍ୟ' },
-      how: { title: 'ରିପୋର୍ଟ କିପରି ସମ୍ଭାଳାଯାଏ' }, data: { title: 'ଆପଣଙ୍କ ତଥ୍ୟ' } },
-    rung: { signal: 'ଉପଗ୍ରହ ସଙ୍କେତ', report: 'ରିପୋର୍ଟ ହୋଇଛି · ଏପର୍ଯ୍ୟନ୍ତ ଯାଞ୍ଚ ହୋଇନାହିଁ', verified: 'ଯାଞ୍ଚିତ', responding: 'କାର୍ଯ୍ୟାନୁଷ୍ଠାନ ଚାଲିଛି', contained: 'ନିୟନ୍ତ୍ରିତ', closed: 'ବନ୍ଦ' },
-    nav: { home: 'ମୂଳପୃଷ୍ଠା', near_me: 'ମୋ ପାଖରେ', report: 'ରିପୋର୍ଟ', my_reports: 'ମୋ ରିପୋର୍ଟ', community: 'ସମ୍ପ୍ରଦାୟ', account: 'ଖାତା', queue: 'ଧାଡ଼ି', stations: 'ନିରୀକ୍ଷଣ କେନ୍ଦ୍ର', satellite: 'ଉପଗ୍ରହ', map: 'ମାନଚିତ୍ର', field: 'କ୍ଷେତ୍ର', notices: 'ସୂଚନା', forecast: 'ନିଆଁ ପୂର୍ବାନୁମାନ', outlook: 'ନିଆଁ ଅନୁମାନ', tasks: 'କାର୍ଯ୍ୟ', capture: 'ଫଟୋ ନିଅନ୍ତୁ', me: 'ମୁଁ' },
-    basemap: { label: 'ବେସ୍ ମ୍ୟାପ୍', map: 'ମାନଚିତ୍ର', satellite: 'ଉପଗ୍ରହ', offline_notice: 'ଉପଗ୍ରହ ଟାଇଲ୍ ଅଫଲାଇନ୍ରେ ଉପଲବ୍ଧ ନାହିଁ। ମାନଚିତ୍ରକୁ ଯାଉଛି।' },
   } },
 } as const;

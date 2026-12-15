@@ -62,10 +62,26 @@ export function warnText(f: Fire, t: T): string {
     near ? t('fires.warn_places', 'Places near it: {{places}}.', { places: near }) : '', t('fires.warn_advice', 'Keep away from the forest edge, do not light fires, and tell the forest office if you see flames or smoke.')].filter(Boolean).join('\n');
 }
 
-/** The map pieces of one fire up to pass `upto`: each pass's footprint holds only the cells it added. Everything before the newest pass is the fire so far (solid red); what the newest pass added is bright orange. */
+/** The map pieces of one fire up to pass `upto`: each pass's footprint holds only the cells it added. Everything is dashed blue because no person has confirmed it (decision O1); what the newest pass added is filled darker. */
 export function firePolygons(footprints: Footprint[], upto: number): MapPolygon[] {
   const last = Math.min(upto, footprints.length - 1);
-  return footprints.slice(0, last + 1).flatMap((fp, k) => fp.rings.map((ring, i) => ({ id: `fp-${k}-${i}`, ring, tone: (last > 0 && k === last ? 'grew' : 'fire') as MapPolygon['tone'] })));
+  return footprints.slice(0, last + 1).flatMap((fp, k) => fp.rings.map((ring, i) => ({ id: `fp-${k}-${i}`, ring, tone: (last > 0 && k === last ? 'footnew' : 'foot') as MapPolygon['tone'] })));
+}
+
+/** True only after a person marked the fire as still burning or handled. Until then it is a satellite finding and drawn dashed blue. */
+export const confirmedByPerson = (f: Pick<Fire, 'mark'>): boolean => f.mark?.status === 'burning' || f.mark?.status === 'handled';
+
+/** The second line of a fire's tag and row: "growing · 12 detections · not confirmed". */
+export function fireSub(f: Pick<Fire, 'status' | 'n_det' | 'mark'>, t: T): string {
+  return [statusName(f.status, t).toLowerCase(), t('fires.n_det', '{{n}} detections', { n: f.n_det }), confirmedByPerson(f) ? '' : t('fires.unconfirmed', 'not confirmed')].filter(Boolean).join(' · ');
+}
+
+/** A line along the long side of the fire's box, through its middle: where the ground section is drawn. */
+export function fireAxis(bbox: [number, number, number, number]): [[number, number], [number, number]] {
+  const [w, s, e, n] = bbox; const midLat = (s + n) / 2, midLon = (w + e) / 2;
+  const wide = (e - w) * Math.cos(midLat * Math.PI / 180) >= n - s;
+  const pad = 0.03;   // about 3 km each side, so a one-pixel fire still has ground to show
+  return wide ? [[w - pad, midLat], [e + pad, midLat]] : [[midLon, s - pad], [midLon, n + pad]];
 }
 
 export function bearingOf(fromLat: number, fromLon: number, toLat: number, toLon: number): number {

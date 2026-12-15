@@ -72,6 +72,47 @@ export function statementWords(s: Station, t: T): string {
   }
 }
 
+/** The three groups of the Stations reading (BUILD_SPEC 2.22): a check (tone check), silent (tone gap, or never heard), normal (tones watch and ok: a watch is something to keep an eye on, not a check). */
+export type Group = 'check' | 'silent' | 'normal';
+export const GROUPS: Group[] = ['check', 'silent', 'normal'];
+export function groupOf(s: Station): Group {
+  const tone = s.statement?.tone;
+  if (tone === 'check') return 'check';
+  if (tone === 'gap' || (!tone && (s.status === 'offline' || s.status === 'never'))) return 'silent';
+  return 'normal';
+}
+export const groupStations = (items: Station[]): Record<Group, Station[]> => {
+  const out: Record<Group, Station[]> = { check: [], silent: [], normal: [] };
+  for (const s of byAttention(items)) out[groupOf(s)].push(s);
+  return out;
+};
+/** The rail badge: stations in the check tone only. Silent and watch never count. */
+export const toCheckCount = (items: Station[]): number => items.filter(s => s.statement?.tone === 'check').length;
+/** "1 to check · 1 silent · 2 normal". */
+export const peekWords = (items: Station[], t: T): string => { const g = groupStations(items);
+  return `${t('stations.peek_check', '{{n}} to check', { n: g.check.length })} · ${t('stations.peek_silent', '{{n}} silent', { n: g.silent.length })} · ${t('stations.peek_normal', '{{n}} normal', { n: g.normal.length })}`; };
+/** The mark of a mast and of a row: filled square (reporting), dashed blue diamond (check), hatched square (silent). */
+export const markOf = (s: Station): 'ok' | 'chk' | 'gap' => { const g = groupOf(s); return g === 'check' ? 'chk' : g === 'silent' ? 'gap' : 'ok'; };
+
+/** A short phrase for a row or a mast label ("Air normal", "Smoky air, rising 20 min"); the full sentence is `statementWords`. */
+export function shortSay(s: Station, t: T): string {
+  const k = s.statement?.key ?? 'normal'; const p = s.statement?.params ?? {}; const age = ageLabel(p.age_s ?? s.age_s) ?? '';
+  switch (k) {
+    case 'never': return t('stations.sh_never', 'Never heard');
+    case 'silent': return t('stations.sh_silent', 'Silent for {{age}}', { age });
+    case 'late': return t('stations.sh_late', 'Late, last heard {{age}} ago', { age });
+    case 'chainsaw': return t('stations.sh_chainsaw', 'Chainsaw heard {{n}} times', { n: p.n ?? 2 });
+    case 'blast': return t('stations.sh_blast', 'Gunshot or blast heard');
+    case 'smoke_rising': return t('stations.sh_smoke_rising', 'Smoky air, rising {{minutes}} min', { minutes: p.minutes ?? 20 });
+    case 'haze': return t('stations.sh_haze', 'Hazy, as the stations around it');
+    case 'smoke_up': return t('stations.sh_smoke_up', 'Smoke above normal, watching');
+    case 'fire_sound': return t('stations.sh_fire_sound', 'May have heard an open fire');
+    case 'damp': return t('stations.sh_damp', 'Damp air, readings not trusted');
+    case 'no_baseline': return t('stations.sh_no_baseline', 'Reporting, no normal yet');
+    default: return t('stations.sh_normal', 'Air normal');
+  }
+}
+
 const RANK: Record<Tone, number> = { gap: 3, check: 2, watch: 1, ok: 0 };
 /** Stations that need a person first: checks, then silent ones, then watches; ties by name. */
 export const byAttention = (items: Station[]): Station[] => [...items].sort((a, b) => {

@@ -1,4 +1,3 @@
-import { Camera, Check, LocateFixed, MapPin, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -8,11 +7,8 @@ import { ApiError, OfflineError } from '../../app/http';
 import { usePhotoHints } from '../../lib/usePhotoHints';
 import { PhotoHint } from '../../ui/PhotoHint';
 import { flushOutbox, retryable, submitReport, type Progress } from '../../lib/outbox';
-import { Button } from '../../ui/Button';
-import { SelectField, TextArea, TextField } from '../../ui/Field';
-import { Notice } from '../../ui/Notice';
 import { EmergencyStrip } from '../../ui/EmergencyStrip';
-import { PageTitle } from '../../ui/Page';
+import { Blk, Doc, Fld, Note, Panel } from './parts';
 import { LiveCamera } from './LiveCamera';
 import { ROSE, roseDegrees, rosePoint, type RosePoint } from '../../lib/heading';
 import { useCompass } from '../../lib/useCompass';
@@ -118,126 +114,146 @@ export function ReportPage() {
   async function tryAgain() { setBusy(true); try { await flushOutbox(); } finally { setBusy(false); } navigate('/citizen/reports'); }
 
   if (saved) return (
-    <div className="mx-auto max-w-xl space-y-4">
-      <PageTitle title={t('citizen.report.saved_title', 'Not sent yet, but saved')} />
-      <Notice kind="warning" title={t('citizen.report.not_sent', 'Staff have NOT received your report yet')}>
-        {saved === 'offline' ? t('citizen.report.saved', 'You have no signal, so your report and photos are saved on this phone. They will be sent automatically when the connection returns.')
-          : t('citizen.report.saved_server', 'We could not reach the service just now. Your report and photos are saved on this phone and we will keep trying.')}
-        {savedDetail ? ` ${savedDetail}` : ''}
-      </Notice>
-      <p className="text-ink-muted">{t('citizen.report.if_danger', 'If anyone is in danger, do not wait: call the emergency number now.')}</p>
-      <div className="flex flex-wrap gap-3">
-        <Button onClick={() => void tryAgain()} loading={busy}>{t('citizen.report.try_now', 'Try again now')}</Button>
-        <Link to="/citizen/reports" className="inline-flex min-h-11 items-center font-semibold underline">{t('nav.my_reports')}</Link>
-      </div>
-    </div>
+    <Doc>
+      <Panel>
+        <div className="blk"><h2 className="ttl">{t('citizen.report.saved_title', 'Not sent yet, but saved')}</h2></div>
+        <Blk>
+          <Note kind="warning" title={t('citizen.report.not_sent', 'Staff have NOT received your report yet')}>
+            {saved === 'offline' ? t('citizen.report.saved', 'You have no signal, so your report and photos are saved on this phone. They will be sent automatically when the connection returns.')
+              : t('citizen.report.saved_server', 'We could not reach the service just now. Your report and photos are saved on this phone and we will keep trying.')}
+            {savedDetail ? ` ${savedDetail}` : ''}
+          </Note>
+          <p style={{ marginTop: 10 }}>{t('citizen.report.if_danger', 'If anyone is in danger, do not wait: call the emergency number now.')}</p>
+          <div className="acts" style={{ marginTop: 12 }}>
+            <button type="button" className="btn pri" disabled={busy} aria-busy={busy || undefined} onClick={() => void tryAgain()}>{t('citizen.report.try_now', 'Try again now')}</button>
+            <Link to="/citizen/reports" className="btn">{t('nav.my_reports')}</Link>
+          </div>
+        </Blk>
+      </Panel>
+    </Doc>
   );
 
   const missing = [!place && t('citizen.v2.need_place', 'your place'), place && !state && t('citizen.v2.need_state', 'the state'), !choice && t('citizen.v2.need_seen', 'what you see')].filter(Boolean) as string[];
+  const when_ = (n: string) => t('citizen.v2.photo_alt', { n, defaultValue: 'Photo {{n}}' });
 
   return (
-    <form onSubmit={event => void submit(event)} noValidate className="mx-auto max-w-xl space-y-6 pb-4">
-      <PageTitle title={t('citizen.report.title', 'Report a fire')} subtitle={t('citizen.v2.subtitle', 'Staff check every report before anything is announced.')} />
-      <EmergencyStrip />
-      {problem && <Notice kind="danger">{problem}</Notice>}
+    <form onSubmit={event => void submit(event)} noValidate>
+      <Doc>
+        <Panel>
+          <div className="blk"><h2 className="ttl">{t('citizen.report.title', 'Report a fire')}</h2><p className="cz-lim" style={{ marginTop: 6 }}>{t('citizen.v2.subtitle', 'Staff check every report before anything is announced.')}</p></div>
+        </Panel>
+        <EmergencyStrip />
+        {problem && <Note kind="danger">{problem}</Note>}
 
-      <section aria-labelledby="rp-photo" className="space-y-3">
-        <h2 id="rp-photo" className="text-lg">{t('citizen.v2.photo_title', 'Take a photo')} <span className="text-base font-normal text-ink-muted">{t('citizen.v2.optional', '(helps staff, not required)')}</span></h2>
-        {camera && <LiveCamera hint={t('citizen.camera.aim', 'Point the camera at the smoke or fire, then take the photo.')} heading={compass.heading} liveHeading={compass.live} blocked={compass.state === 'denied'} onClose={() => setCamera(false)}
-          onCapture={shot => { setPhotos(current => [...current, shot.file].slice(0, MAX_PHOTOS)); setHeads(current => [...current, shot.heading].slice(0, MAX_PHOTOS)); setCamera(false); }} />}
-        {previews.length > 0 && (
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">{previews.map((url, index) => (
-            <li key={url} className="relative overflow-hidden rounded-xl border border-line bg-surface-2">
-              <img src={url} alt={t('citizen.v2.photo_alt', { n: index + 1, defaultValue: 'Photo {{n}}' })} className="aspect-square w-full object-cover" />
-              <button type="button" onClick={() => { setPhotos(current => current.filter((_, i) => i !== index)); setHeads(current => current.filter((_, i) => i !== index)); }} aria-label={t('citizen.v2.remove_photo', 'Remove this photo')} className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-full bg-surface/90 text-ink shadow"><X aria-hidden="true" size={18} /></button>
-            </li>))}</ul>
+        <Panel label={t('citizen.v2.photo_title', 'Take a photo')}>
+          <Blk>
+            <h3 id="rp-photo">{t('citizen.v2.photo_title', 'Take a photo')} <span style={{ fontWeight: 500 }}>{t('citizen.v2.optional', '(helps staff, not required)')}</span></h3>
+            <div className="cz-stack">
+              {camera && <LiveCamera hint={t('citizen.camera.aim', 'Point the camera at the smoke or fire, then take the photo.')} heading={compass.heading} liveHeading={compass.live} blocked={compass.state === 'denied'} onClose={() => setCamera(false)}
+                onCapture={shot => { setPhotos(current => [...current, shot.file].slice(0, MAX_PHOTOS)); setHeads(current => [...current, shot.heading].slice(0, MAX_PHOTOS)); setCamera(false); }} />}
+              {previews.length > 0 && (
+                <ul className="cz-photos">{previews.map((url, index) => (
+                  <li key={url}>
+                    <img src={url} alt={when_(String(index + 1))} />
+                    <button type="button" className="x" onClick={() => { setPhotos(current => current.filter((_, i) => i !== index)); setHeads(current => current.filter((_, i) => i !== index)); }} aria-label={t('citizen.v2.remove_photo', 'Remove this photo')}><span aria-hidden="true">×</span></button>
+                  </li>))}</ul>
+              )}
+              {photoHints.map((found, index) => found.length ? <div key={index}><p style={{ fontWeight: 700, fontSize: 13 }}>{when_(String(index + 1))}</p><PhotoHint hints={found} /></div> : null)}
+              {photos.length === 0 && <p className="cz-lim">{t('citizen.v2.capture_tip', 'Tip: take one wide photo that includes the horizon, then one closer with something recognisable in it, like a road or a building. Stay safe and do not go closer to the fire.')}</p>}
+              {photos.length > 0 && <label className="cz-check"><input type="checkbox" checked={research} onChange={event => setResearch(event.target.checked)} /><span>{t('citizen.v2.research', 'Optional: let TerraWatch keep these photos to test and improve its photo check. No one else sees them, and no name or location is kept with them. You can take this back later from your report.')}</span></label>}
+              {photos.length < MAX_PHOTOS && (
+                <button type="button" className="btn" onClick={() => { void compass.start(); setCamera(true); }}>{photos.length ? t('citizen.v2.add_more', 'Add another photo') : t('citizen.v2.open_camera', 'Open the camera')}</button>
+              )}
+            </div>
+          </Blk>
+        </Panel>
+
+        {fix && photos.length > 0 && (
+          <Panel label={t('citizen.dir.title', 'Which way is it?')}>
+            <Blk>
+              <h3 id="rp-dir">{t('citizen.dir.title', 'Which way is it?')} <span style={{ fontWeight: 500 }}>{t('citizen.v2.optional_short', '(optional)')}</span></h3>
+              <p className="cz-lim" style={{ marginBottom: 10 }}>{picked == null && photoHeading != null
+                ? t('citizen.dir.from_photo', { point: rosePoint(photoHeading), deg: Math.round(photoHeading), defaultValue: 'Your photo was taken facing {{point}} ({{deg}}°). If the smoke or fire was in the middle of the picture, that is the direction. If not, choose it below.' })
+                : picked == null ? t('citizen.dir.no_compass', 'Your phone could not read its compass. Choose which way the smoke or fire is from where you stand.')
+                : t('citizen.dir.picked', 'Direction chosen by you.')}</p>
+              <div role="radiogroup" aria-label={t('citizen.dir.title', 'Which way is it?')} className="cz-choices cols4">
+                {ROSE.map(point => {
+                  const active = picked === point;
+                  return <button key={point} type="button" role="radio" aria-checked={active} className="cz-choice" onClick={() => setPicked(active ? null : point)}>{point}</button>;
+                })}
+              </div>
+              <h3 style={{ margin: '14px 0 8px' }}>{t('citizen.dir.far', 'How far is it? Your best guess.')}</h3>
+              <div role="radiogroup" aria-label={t('citizen.dir.far', 'How far is it? Your best guess.')} className="cz-choices cols2">
+                {BANDS.map(item => {
+                  const active = band === item.id;
+                  return <button key={item.id} type="button" role="radio" aria-checked={active} className="cz-choice" onClick={() => setBand(active ? '' : item.id)}>{t(`citizen.dir.band.${item.id}`, item.en)}</button>;
+                })}
+              </div>
+            </Blk>
+          </Panel>
         )}
-        {photoHints.map((found, index) => found.length ? <div key={index}><p className="text-sm font-semibold">{t('citizen.v2.photo_alt', { n: index + 1, defaultValue: 'Photo {{n}}' })}</p><PhotoHint hints={found} /></div> : null)}
-        {photos.length === 0 && <p className="text-sm text-ink-muted">{t('citizen.v2.capture_tip', 'Tip: take one wide photo that includes the horizon, then one closer with something recognisable in it, like a road or a building. Stay safe and do not go closer to the fire.')}</p>}
-        {photos.length > 0 && <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-5" checked={research} onChange={event => setResearch(event.target.checked)} /><span>{t('citizen.v2.research', 'Optional: let TerraWatch keep these photos to test and improve its photo check. No one else sees them, and no name or location is kept with them. You can take this back later from your report.')}</span></label>}
-        {photos.length < MAX_PHOTOS && (
-          <button type="button" onClick={() => { void compass.start(); setCamera(true); }} className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-dashed border-control bg-surface p-5 text-lg font-semibold text-ink hover:bg-surface-2">
-            <Camera aria-hidden="true" size={28} />{photos.length ? t('citizen.v2.add_more', 'Add another photo') : t('citizen.v2.open_camera', 'Open the camera')}
-          </button>
-        )}
-      </section>
 
-      {fix && photos.length > 0 && (
-        <section aria-labelledby="rp-dir" className="space-y-3">
-          <h2 id="rp-dir" className="text-lg">{t('citizen.dir.title', 'Which way is it?')} <span className="text-base font-normal text-ink-muted">{t('citizen.v2.optional_short', '(optional)')}</span></h2>
-          <p className="text-sm text-ink-muted">{picked == null && photoHeading != null
-            ? t('citizen.dir.from_photo', { point: rosePoint(photoHeading), deg: Math.round(photoHeading), defaultValue: 'Your photo was taken facing {{point}} ({{deg}}°). If the smoke or fire was in the middle of the picture, that is the direction. If not, choose it below.' })
-            : picked == null ? t('citizen.dir.no_compass', 'Your phone could not read its compass. Choose which way the smoke or fire is from where you stand.')
-            : t('citizen.dir.picked', 'Direction chosen by you.')}</p>
-          <div role="radiogroup" aria-label={t('citizen.dir.title', 'Which way is it?')} className="grid grid-cols-4 gap-2">
-            {ROSE.map(point => {
-              const active = picked === point;
-              return <button key={point} type="button" role="radio" aria-checked={active} onClick={() => setPicked(active ? null : point)}
-                className={`min-h-12 rounded-xl border-2 text-lg font-semibold ${active ? 'border-action bg-action-tint text-ink' : 'border-line bg-surface text-ink'}`}>{point}</button>;
-            })}
-          </div>
-          <h3 className="font-semibold">{t('citizen.dir.far', 'How far is it? Your best guess.')}</h3>
-          <div role="radiogroup" aria-label={t('citizen.dir.far', 'How far is it? Your best guess.')} className="grid grid-cols-2 gap-2">
-            {BANDS.map(item => {
-              const active = band === item.id;
-              return <button key={item.id} type="button" role="radio" aria-checked={active} onClick={() => setBand(active ? '' : item.id)}
-                className={`min-h-12 rounded-xl border-2 px-3 text-left font-semibold ${active ? 'border-action bg-action-tint text-ink' : 'border-line bg-surface text-ink'}`}>{t(`citizen.dir.band.${item.id}`, item.en)}</button>;
-            })}
-          </div>
-        </section>
-      )}
+        <Panel label={t('citizen.v2.seen_title', 'What do you see?')}>
+          <Blk>
+            <h3 id="rp-seen">{t('citizen.v2.seen_title', 'What do you see?')}</h3>
+            <div role="radiogroup" aria-labelledby="rp-seen" className="cz-choices">
+              {SEEN.map(item => {
+                const active = seen === item.id;
+                return (
+                  <button key={item.id} type="button" role="radio" aria-checked={active} className="cz-choice" onClick={() => setSeen(item.id)}>
+                    <span>{t(`citizen.v2.seen.${item.id}`, item.en)}</span>{active && <span aria-hidden="true">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </Blk>
+          <Blk>
+            <div className="cz-stack">
+              <Fld label={t('citizen.v2.note', 'Anything else? (optional)')} hint={t('citizen.v2.note_hint', 'How big, which direction it is spreading, a landmark.')}><textarea rows={2} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></Fld>
+              <div className="cz-radios" role="radiogroup" aria-label={t('citizen.v2.when', 'When?')}>
+                <span style={{ fontWeight: 700, fontSize: 14 }}>{t('citizen.v2.when', 'When?')}</span>
+                {(['now', 'earlier'] as const).map(value => <label key={value}><input type="radio" name="when" checked={when === value} onChange={() => setWhen(value)} />{value === 'now' ? t('citizen.report.now', 'Right now') : t('citizen.report.earlier', 'Earlier')}</label>)}
+              </div>
+              {when === 'earlier' && <Fld label={t('citizen.report.when', 'When did you see it?')}><input type="datetime-local" max={new Date().toISOString().slice(0, 16)} value={earlier} onChange={event => setEarlier(event.target.value)} /></Fld>}
+            </div>
+          </Blk>
+        </Panel>
 
-      <section aria-labelledby="rp-seen" className="space-y-3">
-        <h2 id="rp-seen" className="text-lg">{t('citizen.v2.seen_title', 'What do you see?')}</h2>
-        <div role="radiogroup" aria-labelledby="rp-seen" className="grid gap-2">
-          {SEEN.map(item => {
-            const active = seen === item.id;
-            return (
-              <button key={item.id} type="button" role="radio" aria-checked={active} onClick={() => setSeen(item.id)}
-                className={`flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 px-4 text-left text-lg font-semibold ${active ? 'border-action bg-action-tint text-ink' : 'border-line bg-surface text-ink hover:bg-surface-2'}`}>
-                <span>{t(`citizen.v2.seen.${item.id}`, item.en)}</span>{active && <Check aria-hidden="true" className="shrink-0 text-action" size={24} />}
-              </button>
-            );
-          })}
+        {nearby.data && nearby.data.count > 0 && <Note>{t('citizen.v2.nearby', { count: nearby.data.count, minutes: nearby.data.latest_minutes_ago, km: nearby.data.nearest_km, defaultValue: 'Someone nearby has already reported this ({{count}} report(s), the latest {{minutes}} min ago, about {{km}} km away). Send yours too: more reports help officials confirm it faster.' })}</Note>}
+
+        <Panel label={t('citizen.v2.place_title', 'Where is it?')}>
+          <Blk>
+            <h3 id="rp-place">{t('citizen.v2.place_title', 'Where is it?')}</h3>
+            <div className="cz-stack">
+              <div role="status" className={`cz-place${place ? ' ok' : ''}`}>
+                <span className="cz-mk" aria-hidden="true">{place ? '✓' : '?'}</span>
+                <div className="grow">
+                  <b>{locating ? t('citizen.v2.locating', 'Finding your place...') : place ? t('citizen.v2.place_found', 'Place found') : t('citizen.v2.place_missing', 'Place not set yet')}{state ? ` · ${stateName(state)}` : ''}</b>
+                  {place && <span className="cz-lim">{place.lat.toFixed(4)}, {place.lon.toFixed(4)}{fix?.accuracy ? ` (±${Math.round(fix.accuracy)} m)` : ''}</span>}
+                  {place && <span className="cz-lim" style={{ display: 'block' }}>{t('citizen.report.pin_hint', 'The pin is where the smoke or fire is, not necessarily where you stand. Tap the map to move it.')}</span>}
+                </div>
+                <button type="button" className="btn small" style={{ flex: 'none' }} onClick={locate} disabled={locating} aria-busy={locating || undefined}>{t('citizen.v2.locate_again', 'Use my location')}</button>
+              </div>
+              <div><button type="button" onClick={() => setManual(value => !value)} aria-expanded={manual} className="cz-link">{manual ? t('citizen.v2.hide_manual', 'Hide the map') : t('citizen.v2.show_manual', 'The fire is somewhere else: choose on the map')}</button></div>
+              {manual && (
+                <div className="cz-stack">
+                  <MapView defaultView="2d" label={t('citizen.report.pick', 'Tap the map to place the pin')} points={place ? [{ id: 'pin', lat: place.lat, lon: place.lon, symbol: 'me' }] : []} bounds={place ? [[place.lon - 0.02, place.lat - 0.02], [place.lon + 0.02, place.lat + 0.02]] : box ? [[box[0], box[1]], [box[2], box[3]]] : null} onMapClick={(lat, lon) => { setFix(null); setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`); }} className="h-64" />
+                  <Fld label={t('citizen.report.coords', 'Or type the coordinates')} error={coordsError}><input inputMode="decimal" placeholder="20.31, 85.82" value={coords} aria-invalid={coordsError ? true : undefined} onChange={event => { setCoords(event.target.value); setFix(null); }} /></Fld>
+                </div>
+              )}
+              {place && !state && <Note kind="danger">{t('citizen.report.outside', 'This position is outside India. Move the pin, or call your local emergency number.')}</Note>}
+            </div>
+          </Blk>
+        </Panel>
+
+        <div className="cz-send">
+          {progress && <p role="status" aria-live="polite" style={{ fontWeight: 700, color: 'var(--c-ink)' }}>{progress.step === 'saved' ? t('citizen.progress.saved', 'Saved on this phone. Sending…')
+            : progress.step === 'sending' ? t('citizen.progress.sending', 'Sending your report…')
+            : t('citizen.progress.photo', { n: progress.photo, of: progress.of, defaultValue: 'Uploading photo {{n}} of {{of}}…' })}</p>}
+          <button type="submit" className="btn pri" disabled={busy || !ready} aria-busy={busy || undefined}>{t('citizen.report.send', 'Send report')}</button>
+          {!ready && missing.length > 0 && <p>{t('citizen.v2.still_need', { items: missing.join(', '), defaultValue: 'Still needed: {{items}}.' })}</p>}
         </div>
-        <TextArea label={t('citizen.v2.note', 'Anything else? (optional)')} rows={2} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} hint={t('citizen.v2.note_hint', 'How big, which direction it is spreading, a landmark.')} />
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span className="font-semibold">{t('citizen.v2.when', 'When?')}</span>
-          {(['now', 'earlier'] as const).map(value => <label key={value} className="flex min-h-11 items-center gap-2"><input type="radio" name="when" checked={when === value} onChange={() => setWhen(value)} className="size-5 accent-[var(--tw-action)]" />{value === 'now' ? t('citizen.report.now', 'Right now') : t('citizen.report.earlier', 'Earlier')}</label>)}
-        </div>
-        {when === 'earlier' && <TextField label={t('citizen.report.when', 'When did you see it?')} type="datetime-local" max={new Date().toISOString().slice(0, 16)} value={earlier} onChange={event => setEarlier(event.target.value)} />}
-      </section>
-
-      {nearby.data && nearby.data.count > 0 && <Notice kind="info">{t('citizen.v2.nearby', { count: nearby.data.count, minutes: nearby.data.latest_minutes_ago, km: nearby.data.nearest_km, defaultValue: 'Someone nearby has already reported this ({{count}} report(s), the latest {{minutes}} min ago, about {{km}} km away). Send yours too: more reports help officials confirm it faster.' })}</Notice>}
-
-      <section aria-labelledby="rp-place" className="space-y-3">
-        <h2 id="rp-place" className="text-lg">{t('citizen.v2.place_title', 'Where is it?')}</h2>
-        <div role="status" className={`flex items-center gap-3 rounded-xl border p-4 ${place ? 'border-ok bg-ok-tint' : 'border-line bg-surface'}`}>
-          {place ? <Check aria-hidden="true" className="shrink-0 text-ok" size={24} /> : <MapPin aria-hidden="true" className="shrink-0 text-ink-muted" size={24} />}
-          <div className="min-w-0">
-            <p className="font-semibold">{locating ? t('citizen.v2.locating', 'Finding your place...') : place ? t('citizen.v2.place_found', 'Place found') : t('citizen.v2.place_missing', 'Place not set yet')}{state ? ` · ${stateName(state)}` : ''}</p>
-            {place && <p className="text-sm text-ink-muted">{place.lat.toFixed(4)}, {place.lon.toFixed(4)}{fix?.accuracy ? ` (±${Math.round(fix.accuracy)} m)` : ''}</p>}
-            {place && <p className="text-sm text-ink-muted">{t('citizen.report.pin_hint', 'The pin is where the smoke or fire is, not necessarily where you stand. Tap the map to move it.')}</p>}
-          </div>
-          <Button variant="secondary" onClick={locate} loading={locating} icon={<LocateFixed aria-hidden="true" size={18} />} className="ml-auto shrink-0">{t('citizen.v2.locate_again', 'Use my location')}</Button>
-        </div>
-        <button type="button" onClick={() => setManual(value => !value)} aria-expanded={manual} className="inline-flex min-h-11 items-center font-semibold text-action underline">{manual ? t('citizen.v2.hide_manual', 'Hide the map') : t('citizen.v2.show_manual', 'The fire is somewhere else: choose on the map')}</button>
-        {manual && (
-          <div className="space-y-3">
-            <MapView label={t('citizen.report.pick', 'Tap the map to place the pin')} points={place ? [{ id: 'pin', lat: place.lat, lon: place.lon, symbol: 'me' }] : []} bounds={place ? [[place.lon - 0.02, place.lat - 0.02], [place.lon + 0.02, place.lat + 0.02]] : box ? [[box[0], box[1]], [box[2], box[3]]] : null} onMapClick={(lat, lon) => { setFix(null); setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`); }} className="h-64" />
-            <TextField label={t('citizen.report.coords', 'Or type the coordinates')} inputMode="decimal" placeholder="20.31, 85.82" value={coords} onChange={event => { setCoords(event.target.value); setFix(null); }} error={coordsError} />
-          </div>
-        )}
-        {place && !state && <p role="alert" className="text-sm text-danger">{t('citizen.report.outside', 'This position is outside India. Move the pin, or call your local emergency number.')}</p>}
-      </section>
-
-      <div className="sticky bottom-20 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur md:bottom-0 md:mx-0 md:rounded-xl md:border">
-        {progress && <p role="status" aria-live="polite" className="mb-2 text-center font-semibold">{progress.step === 'saved' ? t('citizen.progress.saved', 'Saved on this phone. Sending…')
-          : progress.step === 'sending' ? t('citizen.progress.sending', 'Sending your report…')
-          : t('citizen.progress.photo', { n: progress.photo, of: progress.of, defaultValue: 'Uploading photo {{n}} of {{of}}…' })}</p>}
-        <Button type="submit" block loading={busy} disabled={!ready} className="min-h-14 text-lg">{t('citizen.report.send', 'Send report')}</Button>
-        {!ready && missing.length > 0 && <p className="mt-2 text-sm text-ink-muted">{t('citizen.v2.still_need', { items: missing.join(', '), defaultValue: 'Still needed: {{items}}.' })}</p>}
-      </div>
+      </Doc>
     </form>
   );
 }

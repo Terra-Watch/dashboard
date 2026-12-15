@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { api } from '../../lib/api';
+import { Button, DocPage, DocSheet, Msg, SelectField, TextField } from '../../ui/ground/Form';
 
 type Route = { stops: Array<{ cell_id: number; state: string; band: string }>; travel_times_available: boolean };
 
+/** Patrol plan brief and stop sequence (flagged feature). Behaviour unchanged. */
 export function PlanPage() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -32,23 +34,26 @@ export function PlanPage() {
     finally { setRouting(false); }
   }
 
-  return <section className="shell-page">
-    <span className="eyebrow">Patrol plans</span>
-    <h1>Move teams to priority cells.</h1>
-    <p className="muted">Save the brief, then generate a priority stop sequence when a real forecast exists. Travel times require a connected routing service.</p>
-    <div className="form-grid">
-      <label>Date<input type="date" min="2023-01-01" max="2024-12-31" value={date} onChange={event => setDate(event.target.value)} /></label>
-      <label>Region<select value={region} onChange={event => setRegion(event.target.value)}><option>All six states</option><option>Odisha</option><option>Chhattisgarh</option></select></label>
-      <label>Teams<input type="number" min="1" value={teams} onChange={event => setTeams(Number(event.target.value))} /></label>
-      <label>Priority cells<input type="number" min="20" max="200" value={cells} onChange={event => setCells(Number(event.target.value))} /></label>
-    </div>
-    <div className="action-row">
-      <button disabled={!planId || routing || saving} onClick={() => void generateRoute()}>{routing ? 'Generating…' : 'Generate stop sequence'}</button>
-      <button disabled={saving || routing} onClick={() => void save()}>{saving ? 'Saving…' : 'Save draft'}</button>
-    </div>
-    {!route && <div className="empty large">No stop sequence generated yet. A real forecast is required.</div>}
-    {route && <div className="record-list">{route.stops.map((stop, index) => <article className="record-row" key={stop.cell_id}><strong>Stop {index + 1} · Cell {stop.cell_id}</strong><span>{stop.state} · {stop.band}</span></article>)}<p className="muted">Travel times are unavailable; confirm access and sequence in the field.</p></div>}
-    {error && <p className="error" role="alert">{error}</p>}
-    {saved && <div className="success-state">Plan draft saved.</div>}
-  </section>;
+  return (
+    <DocPage intro="Save the brief, then generate a priority stop sequence when a real forecast exists. Travel times require a connected routing service.">
+      <DocSheet title="Move teams to priority cells">
+        <div className="fgrid c2">
+          <TextField label="Date" type="date" min="2023-01-01" max="2024-12-31" value={date} onChange={event => setDate(event.target.value)} />
+          <SelectField label="Region" value={region} onChange={event => setRegion(event.target.value)}><option>All six states</option><option>Odisha</option><option>Chhattisgarh</option></SelectField>
+          <TextField label="Teams" type="number" min="1" value={teams} onChange={event => setTeams(Number(event.target.value))} />
+          <TextField label="Priority cells" type="number" min="20" max="200" value={cells} onChange={event => setCells(Number(event.target.value))} />
+        </div>
+        <div className="rowacts">
+          <Button disabled={!planId || routing || saving} onClick={() => void generateRoute()}>{routing ? 'Generating…' : 'Generate stop sequence'}</Button>
+          <Button variant="primary" disabled={saving || routing} onClick={() => void save()}>{saving ? 'Saving…' : 'Save draft'}</Button>
+        </div>
+      </DocSheet>
+      {error && <Msg kind="danger">{error}</Msg>}
+      {saved && <Msg kind="success">Plan draft saved.</Msg>}
+      <DocSheet flush title="Stop sequence">
+        {!route && <p className="empty">No stop sequence generated yet. A real forecast is required.</p>}
+        {route && <><ul className="dlist">{route.stops.map((stop, index) => <li key={stop.cell_id}><p className="big">Stop {index + 1} · Cell {stop.cell_id}</p><p className="sub">{stop.state} · {stop.band}</p></li>)}</ul><p className="lim" style={{ padding: '10px 18px 14px' }}>Travel times are unavailable; confirm access and sequence in the field.</p></>}
+      </DocSheet>
+    </DocPage>
+  );
 }

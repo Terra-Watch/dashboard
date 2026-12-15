@@ -1,79 +1,79 @@
-import { motion, useReducedMotion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { useSession } from '../../app/session';
 import { homePath } from '../../ui/nav';
 import { Brand } from '../../components/Brand';
-import { Button } from '../../ui/Button';
-import { LanguageMenu } from '../../ui/LanguageMenu';
-import { Notice } from '../../ui/Notice';
-import { EmergencyStrip } from '../../ui/EmergencyStrip';
-import { ThemeMenu } from '../../ui/ThemeMenu';
-import { Reveal } from './Reveal';
-import { Citizens } from './Citizens';
-import { Community } from './Community';
-import { DataAnswers } from './DataAnswers';
-import { Capabilities } from './Capabilities';
-import { Evidence } from './Evidence';
-import { Features, Principles } from './Features';
-import { FlowSteps } from './FlowSteps';
+import { LightControl } from '../../ui/ground/LightControl';
+import { Patterns } from '../../ui/ground/Patterns';
+import { HeroMap } from './HeroMap';
+import { Sections, St } from './Sections';
+import '../../styles/public.css';
 
+const STATUS = [
+  ['fc', 'Next-day forecast', 'built', 'Live for Tamil Nadu and Karnataka.'],
+  ['sat', 'Satellite detections', 'built', 'Every detection is kept; quality groups only sort.'],
+  ['sp', 'Spread outlook', 'replay', 'Four archived fires of 2025.'],
+  ['stn', 'Lookout stations', 'illus', 'In design and simulation. None deployed.'],
+] as const;
+
+/** The public first page: no shell, full width. The archived forecast map beside a panel that says what the product is and what is running, then one sheet of four sections. */
 export function LandingPage() {
   const { t } = useTranslation();
-  const reduce = useReducedMotion();
-  const rise = (delay: number) => ({ initial: reduce ? false as const : { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.5, delay, ease: 'easeOut' as const } });
   const { role } = useSession();
   const [params] = useSearchParams();
   // The installed app opens on the person's own workspace, not on the introduction.
   if (role && params.get('source') === 'pwa') return <Navigate to={homePath(role)} replace />;
   return (
-    <div data-rq-app className="min-h-screen bg-canvas text-ink">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-rq focus:bg-action focus:px-4 focus:py-2 focus:text-on-action">{t('app.skip')}</a>
-      <header className="z-30 min-h-16 border-b border-line bg-surface px-4 md:px-8">
-        <div className="flex min-h-16 items-center gap-4">
-          <Link to="/" aria-label={t('app.name')} className="inline-flex min-h-11 shrink-0 items-center transition-opacity duration-200 hover:opacity-80 active:scale-[0.97]"><Brand /></Link>
-          <nav aria-label={t('app.menu')} className="ml-6 hidden md:block">
-            <div className="flex items-center gap-2 text-base">
-              <a href="#features" className="inline-flex min-h-11 shrink-0 items-center rounded-rq px-3 font-semibold text-ink transition duration-200 hover:bg-surface-2 active:scale-95">{t('landing.nav.features')}</a>
-              <a href="#citizens" className="inline-flex min-h-11 shrink-0 items-center rounded-rq px-3 font-semibold text-ink transition duration-200 hover:bg-surface-2 active:scale-95">{t('landing.v3.nav_citizens', 'For citizens')}</a>
-              <a href="#how" className="inline-flex min-h-11 shrink-0 items-center rounded-rq px-3 font-semibold text-ink transition duration-200 hover:bg-surface-2 active:scale-95">{t('landing.nav.how')}</a>
-              <a href="#privacy" className="inline-flex min-h-11 shrink-0 items-center rounded-rq px-3 font-semibold text-ink transition duration-200 hover:bg-surface-2 active:scale-95">{t('landing.nav.privacy')}</a>
-            </div>
-          </nav>
-          <div className="ml-auto flex items-center gap-2"><LanguageMenu /><ThemeMenu /><Link to="/login" className="inline-flex min-h-11 items-center rounded-rq border border-control px-4 font-semibold text-ink transition duration-200 hover:bg-surface-2 active:scale-95">{t('app.signin')}</Link></div>
-        </div>
+    <div data-rq-app className="pb">
+      <Patterns />
+      <a href="#main" className="skip">{t('app.skip')}</a>
+      <header className="pb-top">
+        <Link to="/" aria-label={t('app.name')} className="brand"><Brand markOnly /><span>TerraWatch</span></Link>
+        <Link to="/login?next=/citizen/report" className="tbtn">{t('landing.hero.report', 'Report a fire')}</Link>
+        <Link to="/login" className="tbtn pri">{t('app.signin', 'Sign in')}</Link>
       </header>
 
-      <main id="main" className="mx-auto max-w-6xl space-y-16 px-4 pb-20 pt-10 md:px-8 md:pt-16">
-        <section aria-labelledby="hero-title" className="max-w-3xl">
-          <motion.p {...rise(0)} className="text-sm font-bold uppercase tracking-wide text-action">{t('landing.v4.hero_kicker', 'Wildfire forecast and spread outlook for India’s forests')}</motion.p>
-          <motion.h1 id="hero-title" {...rise(0.1)} className="mt-3 text-4xl leading-tight md:text-6xl">{t('landing.v4.hero_title', 'See where wildfire is likely tomorrow, and where a fire will go next.')}</motion.h1>
-          <motion.p {...rise(0.25)} className="mt-5 text-lg leading-relaxed text-ink-muted md:text-xl">{t('landing.v5.hero_body', 'TerraWatch gives forest staff the chance of a fire in each forest cell of 17 states for the next day, and sorts every satellite detection into a likely fire, an unconfirmed one, a known heat source or one outside forest. For a burning fire it ranks the cells most likely to burn in the next one to two days. Lookout stations with smoke sensors and a sound classifier watch the forest between satellite passes. A person decides what to do; software only suggests.')}</motion.p>
-          <motion.div {...rise(0.35)} className="mt-7 flex flex-wrap gap-3">
-            <a href="#forecast" className="inline-flex min-h-12 items-center rounded-rq bg-action px-6 text-lg font-bold text-on-action transition duration-200 hover:-translate-y-0.5 hover:bg-action-strong active:translate-y-0">{t('landing.v3.hero_forecast', 'Explore the forecast')}</a>
-            <Link to="/login?next=/citizen/report" className="inline-flex min-h-12 items-center rounded-rq border border-control px-6 text-lg font-semibold text-ink transition duration-200 hover:-translate-y-0.5 hover:bg-surface-2 active:translate-y-0">{t('landing.hero.report')}</Link>
-            <Link to="/login" className="inline-flex min-h-12 items-center rounded-rq border border-control px-6 text-lg font-semibold text-ink transition duration-200 hover:-translate-y-0.5 hover:bg-surface-2 active:translate-y-0">{t('landing.hero.signin')}</Link>
-          </motion.div>
-          <motion.div className="mt-6" {...rise(0.45)}><EmergencyStrip /></motion.div>
+      <main id="main">
+        <section className="pb-hero" aria-labelledby="pb-h1">
+          <HeroMap />
+          <div className="pb-panel">
+            <div className="blk">
+              <h1 className="ttl" id="pb-h1">{t('landing.v7.title', 'Next-day forest fire forecasts for forest departments')}</h1>
+              <p className="lead">{t('landing.v7.lead', 'Every day, each forest area of about 55 km gets a level for the next day, None, Moderate, High or Extreme, with the places to look first. Rangers and the control room work from one app. Software suggests; people decide.')}</p>
+            </div>
+            <div className="blk">
+              <h2 className="pb-lab">{t('landing.v7.running', 'What is running today')}</h2>
+              <ul className="pb-status">
+                {STATUS.map(([id, name, s, note]) => <li key={id}><span className="nm">{t(`landing.v7.row_${id}`, name)}</span><St s={s} /><span className="lim">{t(`landing.v7.row_${id}_n`, note)}</span></li>)}
+              </ul>
+            </div>
+            <div className="blk">
+              <div className="acts two">
+                <Link className="btn pri" to="/login">{t('app.signin', 'Sign in')}</Link>
+                <Link className="btn" to="/request-access">{t('landing.v7.request', 'Request access')}</Link>
+              </div>
+              <p className="cit">{t('landing.v7.cit', 'Not forest staff?')} <Link to="/login?next=/citizen/report">{t('landing.hero.report', 'Report a fire')}</Link> {t('landing.v7.or', 'or')} <Link to="/citizen/near-me">{t('landing.v7.see_areas', 'see verified fire areas')}</Link>.</p>
+            </div>
+            <div className="blk">
+              <div className="pb-call"><p>{t('landing.v7.call_first', 'Fire or danger to life? Call 112 first.')}</p><a className="tbtn" href="tel:112">{t('citizen.v2.call_112', 'Call 112')}</a></div>
+            </div>
+          </div>
         </section>
 
-        <Evidence />
-        <Capabilities />
-        <Reveal><div id="how" className="scroll-mt-20"><FlowSteps /></div></Reveal>
-        <Reveal><Citizens /></Reveal>
-        <Community />
-        <Reveal><Features /></Reveal>
-        <Reveal><Principles /></Reveal>
-        <Reveal><DataAnswers /></Reveal>
+        <Sections />
       </main>
 
-      <footer className="border-t border-line bg-surface px-4 py-8 md:px-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-6 text-sm text-ink-muted">
-          <Brand />
-          <p className="max-w-xl">{t('landing.footer.sources')}</p>
+      <footer className="pb-foot">
+        <div className="pb-call"><p>{t('landing.v7.call_foot', 'If anyone is in danger, call emergency services first.')}</p><a className="tbtn" href="tel:112">{t('citizen.v2.call_112', 'Call 112')}</a></div>
+        <div>
+          <details>
+            <summary>{t('landing.v7.data_h', 'Your data and privacy')}</summary>
+            {(['1', '2'] as const).map(n => <p key={n}><b>{t(`landing.data.q${n}`)}</b> {t(`landing.data.a${n}`)}</p>)}
+          </details>
+          <p className="src">{t('landing.footer.sources')}</p>
         </div>
+        <LightControl />
       </footer>
     </div>
   );
 }
-export { Button };

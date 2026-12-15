@@ -4,6 +4,7 @@ const PRECACHE = /*PRECACHE*/[]/*END*/;
 const CACHE = `terrawatch-shell-${BUILD}`;
 const MAP_CACHE = 'tw-map-v1';
 const MAP_ARCHIVE = '/tiles/resq-basemap.pmtiles';
+const DEM_ARCHIVE = '/tiles/dem.pmtiles';   // the elevation file; answered from the saved copy the same way once something has saved it (OfflineMap saves only the base map today)
 const SHELL = ['/', '/manifest.webmanifest', '/brand/logo-mark.svg', '/brand/icon-192.png', '/brand/icon-512.png'];
 
 function isPrivateOrApi(url) {
@@ -65,9 +66,9 @@ self.addEventListener('activate', event => {
   );
 });
 /** The saved map is one big file read in pieces. Answer range requests from the saved copy when the person chose to keep it on the phone. */
-async function serveSavedMap(request) {
+async function serveSavedMap(request, archive) {
   const cache = await caches.open(MAP_CACHE);
-  const saved = request.headers.get('X-Tw-Refresh') ? null : await cache.match(MAP_ARCHIVE);
+  const saved = request.headers.get('X-Tw-Refresh') ? null : await cache.match(archive);
   if (!saved) return fetch(request);
   const blob = await saved.blob();
   const range = request.headers.get('range');
@@ -82,7 +83,7 @@ async function serveSavedMap(request) {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin === self.location.origin && url.pathname === MAP_ARCHIVE) { event.respondWith(serveSavedMap(event.request)); return; }
+  if (url.origin === self.location.origin && (url.pathname === MAP_ARCHIVE || url.pathname === DEM_ARCHIVE)) { event.respondWith(serveSavedMap(event.request, url.pathname)); return; }
   if (url.origin === self.location.origin && url.pathname.startsWith('/map/')) {
     event.respondWith(caches.open(MAP_CACHE).then(cache => cache.match(event.request).then(hit => hit || fetch(event.request).then(response => { if (response.ok) cache.put(event.request, response.clone()); return response; }))));
     return;

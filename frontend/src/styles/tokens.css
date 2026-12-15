@@ -1,59 +1,48 @@
-/* TerraWatch design tokens.
+/* TerraWatch design tokens (concept A, docs/redesign/v2/BUILD_SPEC.md section 1).
    Colours come from src/ui/palette.generated.css (made and verified by scripts/palette.mjs). Nothing here defines a colour by hand.
-   Names: canvas/surface/surface-2 (backgrounds), ink/ink-muted (text), line/control (borders), action, danger, warn, ok, unconfirmed (+ -tint). */
+   The Tailwind colour names below are layout-side aliases of the --c-* variables (Tailwind stays for layout utilities only). */
+
+@font-face { font-family: Atk; src: url('../assets/fonts/AtkinsonHyperlegibleNext-var.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }   /* SIL OFL, licence beside the file */
 
 @theme {
-  --color-canvas: var(--tw-bg);
-  --color-surface: var(--tw-surface);
-  --color-surface-2: var(--tw-surface-2);
-  --color-line: var(--tw-line);
-  --color-control: var(--tw-line-control);
-  --color-ink: var(--tw-text);
-  --color-ink-muted: var(--tw-text-muted);
-  --color-action: var(--tw-action);
-  --color-action-strong: var(--tw-action-strong);
-  --color-on-action: var(--tw-on-action);
-  --color-action-tint: var(--tw-action-tint);
-  --color-danger: var(--tw-danger);
-  --color-danger-tint: var(--tw-danger-tint);
-  --color-warn: var(--tw-warn);
-  --color-warn-tint: var(--tw-warn-tint);
-  --color-ok: var(--tw-ok);
-  --color-ok-tint: var(--tw-ok-tint);
-  --color-unconfirmed: var(--tw-unconfirmed);
-  --color-unconfirmed-tint: var(--tw-unconfirmed-tint);
-  --color-focus: var(--tw-focus);
-  --color-ember: var(--tw-ember);
+  --color-canvas: var(--c-bar);
+  --color-surface: var(--c-panel);
+  --color-surface-2: var(--c-raise);
+  --color-raise: var(--c-raise);
+  --color-line: var(--c-line);
+  --color-control: var(--c-line2);
+  --color-ink: var(--c-ink);
+  --color-ink2: var(--c-ink2);
+  --color-sel: var(--c-sel);
+  --color-sel-ink: var(--c-sel-ink);
+  --color-danger: var(--c-ink);
+  --color-warn: var(--c-ink);
+  --color-unconfirmed: var(--unconf);
 
-  --font-sans: 'Noto Sans Variable', 'Noto Sans Devanagari', 'Noto Sans Oriya', system-ui, sans-serif;
-  --font-serif: 'Noto Sans Variable', 'Noto Sans Devanagari', 'Noto Sans Oriya', system-ui, sans-serif;
-  --radius-rq: 0.375rem;
-  --radius-panel: 0.5rem;
+  --font-sans: Atk, system-ui, sans-serif;
+  --radius-rq: 3px;
+  --breakpoint-md: 700px;
 }
+
 
 [data-rq-app] {
   font-family: var(--font-sans);
-  background: var(--tw-bg);
-  color: var(--tw-text);
+  background: var(--c-bar);
+  color: var(--c-ink);
   font-size: 1rem;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
 [data-rq-app] h1, [data-rq-app] h2, [data-rq-app] h3 { font-weight: 700; letter-spacing: -0.01em; }
-[data-rq-app] :focus-visible { outline: 2px solid var(--tw-focus); outline-offset: 2px; }
-[data-rq-app] button, [data-rq-app] a, [data-rq-app] select, [data-rq-app] input[type='checkbox'], [data-rq-app] input[type='radio'] { min-height: 2.75rem; }
-[data-rq-app] input[type='checkbox'], [data-rq-app] input[type='radio'] { min-height: 1.25rem; min-width: 1.25rem; }
+/* One focus ring everywhere: 2px ink, offset 2px, with a panel-coloured halo so it reads on any ground (concept A L24). */
+:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--c-panel); }
+[data-rq-app] input[type='checkbox'], [data-rq-app] input[type='radio'] { accent-color: var(--c-ink); }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-rq-app] * {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
 
-html, body { background: var(--tw-bg); color: var(--tw-text); }
+html, body { background: var(--c-bar); color: var(--c-ink); font-family: Atk, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 
 @keyframes rq-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rq-fade-out { from { opacity: 1; } to { opacity: 0; } }

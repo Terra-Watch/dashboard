@@ -1,5 +1,5 @@
 import { reportPosition } from '../../lib/community';
-import { LocateFixed } from 'lucide-react';
+import { Icon } from '../../ui/ground/icons';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../ui/Button';
@@ -31,5 +31,5 @@ export const usePosition = () => useContext(PositionContext);
 export function LocateButton() {
   const { t } = useTranslation();
   const { locate, busy, position } = usePosition();
-  return <Button variant="secondary" onClick={locate} loading={busy} icon={<LocateFixed aria-hidden="true" size={18} />}>{position ? t('field.update_position', 'Update my position') : t('field.use_position', 'Show distance from me')}</Button>;
+  return <Button variant="secondary" onClick={locate} loading={busy} icon={<Icon name="locate" size={18} />}>{position ? t('field.update_position', 'Update my position') : t('field.use_position', 'Show distance from me')}</Button>;
 }

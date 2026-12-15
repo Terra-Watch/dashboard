@@ -1,145 +1,228 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { Notice } from '../../ui/Notice';
-import { Card, EmptyState, LoadError, PageTitle, Skeleton } from '../../ui/Page';
-import { formatWhen } from '../citizen/format';
-import { boundsOf, type MapPoint, type MapPolygon } from '../map/geojson';
-import { MapView } from '../map/MapView';
-import { useDates, useDayCells, useForecast, useForestShapes, type Source } from './api';
-import { LEVELS, areaPolygons, chanceWords, changeWords, COMPARE, FOREST_STEPS, areaBounds, sceneWords, cellPolygons, lookPolygons, compareName, forestPolygons, forestName, dayWord, fireMarks, matchesCompare, fireSeenWords, levelRank, outcomeWords, recordWords, typicalWords, type Area, type Compare, type LevelId } from './model';
-import { ForecastLegend } from '../map/Legend';
-import { ActionList, LevelChip, LookList, Reasons, WeakNote, useTt } from './parts';
+// The Forecast screen, one for the control room (/ops/forecast) and the range officer (/field/forecast) (BUILD_SPEC.md phase 5, concept A L873-895, L966-1031).
+// Desk: the map in the stage, the reading on the right, the ground section under the stage. Phone: the map, the reading as a bottom sheet (peek and open).
+// Live and Past examples are two sources that never meet: a Past example reads from the archive and says so in the banner and a REPLAY chip; the live
+// forecast is never filled from it, and a day that is not issued, or did not load, shows that state and no older forecast.
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSession } from '../../app/session';
+import { Banner, BannerButton } from '../../ui/ground/Banner';
+import { DaySwitch } from '../../ui/ground/DaySwitch';
+import { LEVEL_FROM, LEVEL_WORD, Swatch } from '../../ui/ground/Level';
+import { Reading } from '../../ui/ground/Reading';
+import { Sheet } from '../../ui/ground/Sheet';
+import { ShellSlots, usePhone } from '../../ui/ground/Shell';
+import { Skeleton } from '../../ui/ground/Skeleton';
+import { Toast } from '../../ui/ground/Toast';
+import { stateName } from '../citizen/format';
+import { areaFeatures, boundsOf, cellBox, forestAt, forestByArea, wordFeatures, areaOfCell, type GroundArea } from '../map/geojson';
+import { cutEnd, flag, gridRef } from '../map/marks';
+import { MapView, type GroundData, type MapMarker } from '../map/MapView';
+import { legKm, type LonLat, type SectionMark, type SectionPoint, type Skin } from '../map/section';
+import type { GroundKey, ViewMode } from '../map/style';
+import { failed, useDates, useForecast, useForestShapes } from './api';
+import { AreaCard, AreaReading, ErrorReading, NoLiveReading, NotIssuedReading, RegionReading } from './ForecastReading';
+import { dayChoices, dayMonthYear, defaultDay, exampleItems, gridRefFor as gridRefOf, hhmm, LEVELS, shortDate, type Area, type DayKey, type ExampleItem, type Forecast } from './model';
+import { PastExamplesBlock, PastExamplesMenu } from './PastExamples';
+import { PrintSheet, type PrintShot } from './PrintSheet';
+import { useTt } from './tt';
 
-/** Control-room tabs: tomorrow's forecast and the outlook for fires that are burning now. */
-export function ForecastTabs({ current }: { current: 'forecast' | 'fires' | 'spread' }) {
-  const tt = useTt();
-  const cls = (on: boolean) => `min-h-11 inline-flex items-center rounded-rq px-4 font-semibold ${on ? 'bg-ink text-surface' : 'border border-control'}`;
-  return (
-    <nav aria-label={tt('forecast.tabs', 'Forecast views')} className="mb-3 flex gap-2">
-      <Link to="/ops/forecast" aria-current={current === 'forecast' ? 'page' : undefined} className={cls(current === 'forecast')}>{tt('forecast.tab_forecast', 'Tomorrow')}</Link>
-      <Link to="/ops/fires" aria-current={current === 'fires' ? 'page' : undefined} className={cls(current === 'fires')}>{tt('forecast.tab_fires', 'Active fires')}</Link>
-      <Link to="/ops/outlook" aria-current={current === 'spread' ? 'page' : undefined} className={cls(current === 'spread')}>{tt('forecast.tab_past', 'Past fires')}</Link>
-    </nav>
-  );
-}
 
-/** The archived day a demo opens on: a busy day, so the forecast and what was detected can be compared. */
-const DEMO_DAY = '2025-03-10';
-/** Demo builds show the archive; set VITE_FORECAST_VIEW=live to open on the live forecast. */
-const DEFAULT_SOURCE: Source = import.meta.env.VITE_FORECAST_VIEW === 'live' ? 'live' : 'archive';
+const GroundSection = lazy(() => import('../map/GroundSection'));
+const LAYER_ITEMS: GroundKey[] = ['levels', 'names', 'water', 'roads', 'contours', 'cut'];   // Stations is left out: nothing about stations is drawn on this screen
+const INDIA: Array<{ lat: number; lon: number }> = [{ lat: 8, lon: 70 }, { lat: 35, lon: 97 }];
+const REGION_CAMERA = { pitch: 48, bearing: -8 }, AREA_CAMERA = { pitch: 58, bearing: -18 };
+const EMPTY = { type: 'FeatureCollection' as const, features: [] };
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const raf = () => new Promise<void>(r => requestAnimationFrame(() => r()));
 
-/** Control-room forecast board: the areas of a division on a map and in a table, with the level, the chance, what is usual, and what to do. */
+const subscribeOnline = (cb: () => void) => { window.addEventListener('online', cb); window.addEventListener('offline', cb); return () => { window.removeEventListener('online', cb); window.removeEventListener('offline', cb); }; };
+
+const corners = (a: Pick<Area, 'bbox'>) => { const [w, s, e, n] = cellBox(a.bbox); return [{ lat: s, lon: w }, { lat: n, lon: e }]; };
+const lookSquare = (l: { lat: number; lon: number }) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon', coordinates: [[[l.lon - 0.05, l.lat - 0.05], [l.lon + 0.05, l.lat - 0.05], [l.lon + 0.05, l.lat + 0.05], [l.lon - 0.05, l.lat + 0.05], [l.lon - 0.05, l.lat - 0.05]]] } });
+const line = (path: LonLat[]) => ({ type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString', coordinates: path } }] });
+
 export function BoardPage() {
   const tt = useTt();
-  const [source, setSource] = useState<Source>(DEFAULT_SOURCE);
-  const dates = useDates(source);
-  const [date, setDate] = useState<string | null>(null); const [sceneId, setSceneId] = useState<string | null>(null);
-  const scenes = source === 'archive' ? dates.data?.scenes ?? [] : [];
-  // the demo opens on the first scene: one state on one day, small enough to read
-  useEffect(() => { if (source === 'archive' && scenes.length && sceneId === null) { setSceneId(scenes[0].id); setDate(scenes[0].date); setState(scenes[0].state); } }, [source, scenes, sceneId]);
-  const day = date ?? (source === 'archive' && dates.data ? (dates.data.dates.includes(DEMO_DAY) ? DEMO_DAY : dates.data.latest) : null);
-  const q = useForecast(day, source);
-  const [state, setState] = useState(''); const [showNone, setShowNone] = useState(false); const [compare, setCompare] = useState<Compare>('all'); const [forest, setForest] = useState(0); const [showBoxes, setShowBoxes] = useState(true); const [showOutlines, setShowOutlines] = useState(false); const [showForest, setShowForest] = useState(false); const [showFires, setShowFires] = useState(true); const [sel, setSel] = useState<number | null>(null);
-  const f = q.data; const all = f?.areas ?? [];
-  const archived = !!f?.outcome;
-  const dayCells = useDayCells(day, archived); const shapes = useForestShapes().data;
-  const states = useMemo(() => [...new Set(all.map(a => a.state))].sort(), [all]);
-  const rows = useMemo(() => all.filter(a => (!state || a.state === state) && (compare !== 'all' ? matchesCompare(a, compare) : showNone || a.level !== 'none')).sort((a, b) => levelRank(b.level) - levelRank(a.level) || b.chance - a.chance), [all, state, showNone, compare]);
-  const chosen = rows.find(a => a.id === sel) ?? null;
-  // the forecast where the model scored: forest cells shaded by their area's level; the 55 km outlines are optional, and the fallback when the cells are not available
-  const forecastShapes = useMemo<MapPolygon[]>(() => {
-    const cells = dayCells.data?.length ? cellPolygons(dayCells.data, rows, forest, 'fc', shapes) : [];
-    return [...(archived && showForest && dayCells.data?.length ? forestPolygons(dayCells.data, forest, state, 'fo', shapes) : []), ...(showBoxes ? (cells.length ? cells : areaPolygons(rows)) : []), ...(showBoxes && cells.length && shapes ? lookPolygons(rows, shapes) : []), ...(archived && showOutlines && cells.length ? areaPolygons(rows) : [])];
-  }, [dayCells.data, shapes, rows, forest, state, showBoxes, showOutlines, showForest, archived]);
-  const polygons = useMemo<MapPolygon[]>(() => [...forecastShapes, ...(chosen ? [{ id: `sel-${chosen.id}`, ring: [[chosen.bbox[0], chosen.bbox[1]], [chosen.bbox[2], chosen.bbox[1]], [chosen.bbox[2], chosen.bbox[3]], [chosen.bbox[0], chosen.bbox[3]], [chosen.bbox[0], chosen.bbox[1]]] as Array<[number, number]>, tone: 'observed' as const }] : [])], [rows, chosen, forecastShapes]);
-  const looks = useMemo<MapPoint[]>(() => (chosen?.look ?? []).map((l, i) => ({ id: `look-${chosen!.id}-${i}`, lat: l.lat, lon: l.lon, symbol: 'task' as const, label: l.place?.name ?? String(i + 1) })), [chosen]);
-  // On an archived day: a mark in every area where a fire was actually detected, whatever level it was given.
-  const seen = useMemo<MapPoint[]>(() => (archived && f && showFires ? fireMarks(f, all.filter(a => (!state || a.state === state) && matchesCompare(a, compare)), forest) : []), [f, all, archived, state, compare, showFires, forest]);
-  const points = useMemo(() => [...seen, ...looks], [seen, looks]);
-  const bounds = useMemo(() => boundsOf(chosen ? [{ lat: chosen.bbox[1], lon: chosen.bbox[0] }, { lat: chosen.bbox[3], lon: chosen.bbox[2] }] : rows.length ? rows.flatMap(a => [{ lat: a.bbox[1], lon: a.bbox[0] }, { lat: a.bbox[3], lon: a.bbox[2] }]) : [{ lat: 8, lon: 70 }, { lat: 35, lon: 97 }]), [rows, chosen]);
-  const weak = useMemo(() => [...new Set(rows.filter(a => !a.reliable && a.level !== 'none').map(a => a.state))].sort(), [rows]);
+  const phone = usePhone();
+  const { role } = useSession();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const liveDates = useDates('live'), archive = useDates('archive');
+  const [dayKey, setDayKey] = useState<DayKey | null>(null);
+  const [example, setExample] = useState<ExampleItem | null>(null);
+  const [stateFilter, setStateFilter] = useState('');
+  const [sel, setSel] = useState<number | null>(null);
+  const [lookIdx, setLookIdx] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<ViewMode>('3d');
+  const [forced, setForced] = useState<ViewMode | null>(null);
+  const [card, setCard] = useState(false);
+  const [shot, setShot] = useState<PrintShot | null>(null);
+  const mapRef = useRef<{ flyTo(o: object): void; once(e: string, cb: () => void): void; getCanvas(): HTMLCanvasElement } | null>(null);
 
-  if (dates.isLoading || q.isLoading || (source === 'archive' && !f && !dates.isError)) return <div className="mx-auto max-w-6xl"><Skeleton lines={5} /></div>;
-  if (dates.isError || q.isError || !f) return <div className="mx-auto max-w-3xl space-y-3"><ForecastTabs current="forecast" /><EmptyState title={tt('forecast.none', 'No fire forecast is available yet')}>{tt('forecast.none_hint', 'The forecast job has not issued a run for your area.')}</EmptyState></div>;
-  const summary = f.summary;
-  return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <PageTitle title={tt('forecast.board_title', 'Fire forecast')} subtitle={tt('forecast.board_sub', 'The chance that a fire is detected in each forest area on the chosen day, and what to do about it.')} />
-      <ForecastTabs current="forecast" />
-      <div role="group" aria-label={tt('forecast.source', 'Forecast source')} className="flex gap-2">
-        {(['archive', 'live'] as const).map(k => <button key={k} type="button" aria-pressed={source === k} onClick={() => { setSource(k); setDate(null); setSceneId(null); setState(''); setSel(null); }} className={`min-h-11 rounded-rq px-4 font-semibold ${source === k ? 'bg-ink text-surface' : 'border border-control'}`}>{k === 'archive' ? tt('forecast.src_archive', 'Archive (demo)') : tt('forecast.src_live', 'Live')}</button>)}
-      </div>
-      {archived && <Notice kind="info">{tt('forecast.archive_note', 'Archive demo: a past day of 2025, shown as it would have been issued the day before, next to the fires the satellite then actually detected. It is not tomorrow\'s forecast.')}</Notice>}
-      {archived && typicalWords(dates.data?.typical, tt) && <p className="text-sm text-ink-muted">{typicalWords(dates.data?.typical, tt)}</p>}
-      {archived && state && sceneWords(all.filter(a => a.state === state), `${state} · ${f.date}`, tt) ? <Notice kind="success">{sceneWords(all.filter(a => a.state === state), `${scenes.find(x => x.id === sceneId)?.label ?? `${state} · ${f.date}`}`, tt)}</Notice> : outcomeWords(f.outcome, f.date, tt) && <Notice kind="success">{outcomeWords(f.outcome, f.date, tt)}</Notice>}
-      {!archived && f.mode === 'replay' && <Notice kind="warning">{tt('forecast.replay', 'This is an archived day from 2025, shown as it would have been issued. It is not tomorrow\'s forecast.')}</Notice>}
-      <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
-        {LEVELS.filter(l => l !== 'none').map(l => <span key={l} className="inline-flex items-center gap-1.5"><LevelChip level={l} /><b className="tabular-nums">{summary[l]}</b></span>)}
-        <span className="text-sm text-ink-muted">{tt('forecast.n_none', '{{n}} areas with no rating', { n: summary.none })}</span>
-        {archived && scenes.length > 0 && <label className="text-sm">{tt('forecast.scene_pick', 'Scene')} <select value={sceneId ?? ''} onChange={e => { const sc = scenes.find(x => x.id === e.target.value); setSceneId(e.target.value); setSel(null); if (sc) { setDate(sc.date); setState(sc.state); } else setState(''); }} className="min-h-11 rounded-rq border border-control bg-surface px-2">{scenes.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}<option value="">{tt('forecast.scene_all', 'Whole country')}</option></select></label>}
-        <label className="ml-auto text-sm">{tt('forecast.date', 'Forecast for')} <select value={day ?? f.date} onChange={e => { setDate(e.target.value); setSceneId(''); setSel(null); }} className="min-h-11 rounded-rq border border-control bg-surface px-2">{(dates.data?.dates ?? [f.date]).map(d => <option key={d} value={d}>{dayWord(d, tt) === d ? d : `${dayWord(d, tt)} · ${d}`}</option>)}</select></label>
-        <label className="text-sm">{tt('forecast.state', 'State')} <select value={state} onChange={e => { setState(e.target.value); setSceneId(scenes.find(x => x.date === day && x.state === e.target.value)?.id ?? ''); setSel(null); }} className="min-h-11 rounded-rq border border-control bg-surface px-2"><option value="">{tt('forecast.all', 'All')}</option>{states.map(s => <option key={s}>{s}</option>)}</select></label>
-        {archived && <label className="text-sm">{tt('forecast.compare', 'Compare')} <select value={compare} onChange={e => { setCompare(e.target.value as Compare); setSel(null); }} className="min-h-11 rounded-rq border border-control bg-surface px-2">{COMPARE.map(c => <option key={c} value={c}>{compareName(c, tt)}</option>)}</select></label>}
-        {archived && <label className="text-sm">{tt('forecast.forest_cells', 'Fire squares')} <select value={forest} onChange={e => setForest(Number(e.target.value))} className="min-h-11 rounded-rq border border-control bg-surface px-2">{FOREST_STEPS.map(x => <option key={x} value={x}>{forestName(x, tt)}</option>)}</select></label>}
-        {archived && <><label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showForest} onChange={e => setShowForest(e.target.checked)} className="h-4 w-4" />{tt('forecast.layer_forest', 'Forest cells')}</label>
-          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showBoxes} onChange={e => setShowBoxes(e.target.checked)} className="h-4 w-4" />{tt('forecast.layer_forecast', 'Forecast (model output)')}</label>
-          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showOutlines} onChange={e => setShowOutlines(e.target.checked)} className="h-4 w-4" />{tt('forecast.layer_outlines', 'Outline the 55 km areas')}</label>
-          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showFires} onChange={e => setShowFires(e.target.checked)} className="h-4 w-4" />{tt('forecast.layer_fires', 'Fires detected')}</label></>}
-        <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showNone} onChange={e => setShowNone(e.target.checked)} className="h-4 w-4" />{tt('forecast.show_none', 'Show areas with no rating')}</label>
-      </div>
-      <p className="text-sm text-ink-muted">{tt('forecast.issued', 'Issued {{when}} · model {{model}} · week {{week}} of the year', { when: formatWhen(f.issued_at), model: String(f.model?.id ?? ''), week: f.week_of_year })}{f.scope !== 'all' ? ` · ${tt('forecast.scope_' + f.scope, f.scope === 'community' ? 'your communities only' : 'your states only')}` : ''}</p>
-      {recordWords(f.yesterday, tt) && <Notice kind="info">{recordWords(f.yesterday, tt)}</Notice>}
-      <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-3">
-          <MapView label={tt('forecast.map', 'Forecast areas')} polygons={polygons} points={points} bounds={bounds} className="h-[58vh] min-h-96" />
-          <p className="text-xs text-ink-muted">{tt('forecast.map_note', 'The shaded land is the forest inside each 11 km cell the model scored (towns, villages and fields are left out), shaded by the level of the 55 km area it sits in; a dashed outline is in a state where the forecast is less reliable. The shading is not the exact place of a fire.')}{archived && ' ' + tt('forecast.map_fire_note', 'A red diamond is a forest square (about 11 km) where a fire was actually detected that day.')}</p>
-          {archived && <ForecastLegend forest={showForest} />}
-          {weak.length > 0 && <Notice kind="info">{tt('forecast.weak_states', 'Less reliable in: {{states}}.', { states: weak.join(', ') })}</Notice>}
-        </div>
-        <div className="space-y-3">
-          {rows.length === 0 ? <EmptyState title={tt('forecast.quiet', 'No area is rated Moderate or above')}>{tt('forecast.quiet_hint', 'A quiet day. Tick "Show areas with no rating" to see all areas.')}</EmptyState> : (
-            <div className="max-h-[46vh] overflow-auto rounded-rq border border-line">
-              <table className="w-full text-sm">
-                <caption className="sr-only">{tt('forecast.table', 'Areas by level, highest first')}</caption>
-                <thead className="sticky top-0 bg-surface-2 text-left"><tr><th className="p-2">{tt('forecast.col_area', 'Area')}</th><th className="p-2">{tt('forecast.col_level', 'Level')}</th><th className="p-2 text-right">{tt('forecast.col_chance', 'Chance')}</th><th className="p-2 text-right">{tt('forecast.col_expected', 'Fire spots')}</th><th className="p-2 text-right">{tt('forecast.col_usual', 'Usual')}</th>{archived && <th className="p-2 text-right">{tt('forecast.col_seen', 'Fire detected')}</th>}</tr></thead>
-                <tbody>{rows.slice(0, 200).map(a => (
-                  <tr key={a.id} className={`border-t border-line ${a.id === chosen?.id ? 'bg-action/10' : ''}`}>
-                    <td className="p-2"><button type="button" aria-pressed={a.id === chosen?.id} onClick={() => setSel(a.id === sel ? null : a.id)} className="min-h-11 text-left font-semibold underline-offset-2 hover:underline">{a.name}<span className="block text-xs font-normal text-ink-muted">{a.state}{changeWords(a, tt) ? ` · ${changeWords(a, tt)}` : ''}</span></button></td>
-                    <td className="p-2"><LevelChip level={a.level} /></td>
-                    <td className="p-2 text-right tabular-nums">{Math.round(a.chance * 100)}%</td>
-                    <td className="p-2 text-right tabular-nums">{a.expected_fires.toFixed(1)}</td>
-                    <td className="p-2 text-right tabular-nums text-ink-muted">{a.usual_fires === null ? '-' : a.usual_fires.toFixed(1)}</td>
-                    {archived && <td className="p-2 text-right">{a.fire_detected ? <b>{tt('forecast.yes', 'Yes')}</b> : <span className="text-ink-muted">{tt('forecast.no', 'No')}</span>}</td>}
-                  </tr>))}</tbody>
-              </table>
-            </div>)}
-          {rows.length > 200 && <p className="text-xs text-ink-muted">{tt('forecast.first200', 'The first 200 areas are listed; use the state filter to see others.')}</p>}
-          {chosen ? <Detail area={chosen} actions={f.actions} /> : rows.length > 0 && <p className="text-sm text-ink-muted">{tt('forecast.pick', 'Choose an area in the table to see why, what to do and where to look.')}</p>}
-        </div>
-      </div>
-      <Card title={tt('forecast.trust', 'How far to trust it')}>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
-          <li>{tt('forecast.trust1', 'The level is the chance that a fire is detected by satellite in the area on that day, new or continuing. It is checked against what was detected, not against ground reports.')}</li>
-          <li>{tt('forecast.trust2', 'It does not say where inside the area, how big, or how long. Fires already burning come from the satellite detections and the outlook tab.')}</li>
-          <li>{tt('forecast.trust3', 'Rated areas had a fire detected on the day about 4 times in 10 at High and about 8 times in 10 at Extreme in 2025; areas with no rating almost never did.')}</li>
-          <li>{tt('forecast.trust4', 'Wind and ground reports from lookout stations are not used yet.')}</li>
-        </ul>
-      </Card>
-    </div>
+  // ---- which forecast is on screen ----
+  const live = liveDates.data?.mode === 'live' ? liveDates.data : null;      // a replayed day is never shown as live
+  const choices = dayChoices(live?.dates ?? []);
+  const key = dayKey ?? defaultDay(choices), choice = choices.find(c => c.key === key)!;
+  const liveQ = useForecast(!example && live && choice.issued ? choice.date : null, 'live');
+  const exampleQ = useForecast(example?.date ?? null, 'archive');
+  const forecast: Forecast | null = example ? exampleQ.data ?? null : liveQ.data?.mode === 'live' ? liveQ.data : null;
+  const dayWord = example ? tt('forecast.past_example', 'Past example') : key === 'today' ? tt('forecast.day_today', 'Today') : tt('forecast.day_tomorrow', 'Tomorrow');
+  const date = example ? example.date : choice.date;
+
+  type Status = 'loading' | 'error' | 'nolive' | 'notissued' | 'ready';
+  let status: Status; let retry = () => void 0 as unknown;
+  if (example) { status = exampleQ.isError ? 'error' : forecast ? 'ready' : 'loading'; retry = () => exampleQ.refetch(); }
+  else if (liveDates.isLoading) status = 'loading';
+  else if (failed(liveDates.error)) { status = 'error'; retry = () => liveDates.refetch(); }
+  else if (!live || !choices.some(c => c.issued)) status = 'nolive';
+  else if (!choice.issued) status = 'notissued';
+  else if (liveQ.isError) { status = 'error'; retry = () => liveQ.refetch(); }
+  else if (liveQ.isLoading || !liveQ.data) status = 'loading';
+  else status = forecast ? 'ready' : 'nolive';
+  const ready = status === 'ready' && forecast !== null;
+
+  const items = useMemo(() => exampleItems(archive.data?.dates ?? [], archive.data?.scenes ?? []), [archive.data]);
+  const scene = example ? archive.data?.scenes?.find(s => s.id === example.key) ?? null : null;
+  const states = useMemo(() => [...new Set((forecast?.areas ?? []).map(a => a.state))].sort((a, b) => stateName(a).localeCompare(stateName(b))), [forecast]);
+  const scoped = useMemo(() => (forecast?.areas ?? []).filter(a => !stateFilter || a.state === stateFilter), [forecast, stateFilter]);
+  const chosen = scoped.find(a => a.id === sel) ?? null;
+
+  const pickDay = (k: DayKey) => { setExample(null); setDayKey(k); setSel(null); setStateFilter(''); setLookIdx(null); };
+  const pickExample = (item: ExampleItem) => { setExample(item); setSel(null); setLookIdx(null); setStateFilter(item.state); };
+  const back = () => { setExample(null); setSel(null); setStateFilter(''); setLookIdx(null); };
+  const choose = (id: number | null) => { setSel(id); setLookIdx(null); setCard(false); if (id !== null && phone) setOpen(false); };
+
+  // ---- the ground: forest by area, area frames, words, the looks and the section line ----
+  const cells = useForestShapes().data;
+  const gAreas = useMemo<GroundArea[]>(() => (ready ? forecast!.areas : []).map(a => ({ id: a.id, bbox: a.bbox, level: a.level, name: a.name, reliable: a.reliable })), [ready, forecast]);
+  const levelOf = useCallback((lon: number, lat: number) => { if (!cells) return null; const k = forestAt(cells, lon, lat); return k === null ? null : areaOfCell(k, gAreas)?.level ?? 'none'; }, [cells, gAreas]);
+
+  const path = useMemo<LonLat[] | null>(() => {
+    if (!ready) return null;
+    if (chosen) {
+      const looks = [...(chosen.look ?? [])].sort((p, q) => p.lon - q.lon || q.lat - p.lat), [w, , e] = chosen.bbox;
+      return looks.length ? [[w + 0.01, looks[0].lat], ...looks.map(l => [l.lon, l.lat] as LonLat), [e - 0.01, looks[looks.length - 1].lat]] : [[w + 0.01, chosen.lat], [e - 0.01, chosen.lat]];
+    }
+    const one = new Set(scoped.map(a => a.state)).size === 1;      // a west to east line through one state only: across several the line would cross land that is not in the scope
+    if (!one || !scoped.length) return null;
+    const west = Math.min(...scoped.map(a => cellBox(a.bbox)[0])), east = Math.max(...scoped.map(a => cellBox(a.bbox)[2]));
+    const lat = (Math.min(...scoped.map(a => cellBox(a.bbox)[1])) + Math.max(...scoped.map(a => cellBox(a.bbox)[3]))) / 2;
+    return [[west + 0.05, lat], [east - 0.05, lat]];
+  }, [ready, chosen, scoped]);
+
+  const ground = useMemo<GroundData>(() => {
+    const sources: GroundData['sources'] = { forest: cells ? forestByArea(cells, gAreas) : EMPTY };
+    if (ready) {
+      sources.areas = areaFeatures(gAreas);
+      sources.words = wordFeatures(gAreas.filter(a => a.level !== 'none'), l => LEVEL_WORD[l as keyof typeof LEVEL_WORD]);
+      if (chosen?.look?.length) sources.look = { type: 'FeatureCollection', features: chosen.look.map(lookSquare) };
+    }
+    if (path) sources.cutline = line(path);
+    return { sources, screen: 'forecast', levelsReady: ready, area: chosen?.id ?? null };
+  }, [cells, gAreas, ready, chosen, path]);
+
+  const bounds = useMemo(() => boundsOf(chosen ? corners(chosen) : scoped.length ? scoped.flatMap(corners) : INDIA), [chosen, scoped]);
+
+  const focusLook = useCallback((i: number) => {
+    const l = chosen?.look?.[i]; if (!l) return;
+    setLookIdx(i);
+    mapRef.current?.flyTo({ center: [l.lon, l.lat], zoom: 11, pitch: view === '3d' ? 62 : 0, bearing: view === '3d' ? -20 : 0, duration: reduced() ? 0 : 1200, essential: true });
+  }, [chosen, view]);
+
+  const markers = useMemo<MapMarker[]>(() => {
+    if (!chosen || !path) return [];
+    const out: MapMarker[] = [{ id: 'x0', lon: path[0][0], lat: path[0][1], element: cutEnd('X') }, { id: 'x1', lon: path[path.length - 1][0], lat: path[path.length - 1][1], element: cutEnd('X′') }];
+    (chosen.look ?? []).forEach((l, i) => {
+      if (view === '2d') out.push({ id: `g${i}`, lon: l.lon, lat: l.lat, element: gridRef(gridRefOf(chosen, l)) });
+      else out.push({ id: `f${i}`, lon: l.lon, lat: l.lat, anchor: 'bottom-left', element: flag(l.place?.name ?? tt('forecast.forest_square', 'Forest square'), l.inside?.name ?? '', () => focusLook(i), i === lookIdx) });
+    });
+    return out;
+  }, [chosen, path, view, lookIdx, focusLook]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- the ground section strip ----
+  const section = useMemo(() => {
+    if (!ready) return undefined;
+    if (!path) return <div className="prof"><div className="prof-h"><b>{tt('forecast.ground_section', 'Ground section')}</b><span className="profS">{tt('forecast.choose_section', 'Choose an area to draw its ground section')}</span></div></div>;
+    const skinAt = (p: SectionPoint): Skin | null => { const level = levelOf(p.lon, p.lat); return level === null ? null : { fill: `sp-${level}`, h: chosen ? 7 : 6 }; };
+    const legs: number[] = [0]; for (let i = 1; i < path.length; i++) legs.push(legs[i - 1] + legKm(path[i - 1], path[i]));
+    const marks: SectionMark[] = [{ type: 'end', km: 0, label: 'X' }, ...(chosen ? path.slice(1, -1).map((_, i) => ({ type: 'flag' as const, km: legs[i + 1] })) : []), { type: 'end', km: legs[legs.length - 1], label: 'X′' }];
+    return <Suspense fallback={null}><GroundSection path={path} samples={chosen ? 240 : 260} title={chosen ? tt('forecast.section_area', 'X–X′ through the places to look') : tt('forecast.section_region', 'X–X′, west to east across the region')} skinAt={skinAt} marks={marks} /></Suspense>;
+  }, [ready, path, chosen, levelOf]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- keyboard and focus: Escape goes back to all areas and the area's row takes focus ----
+  const lastSel = useRef<number | null>(null);
+  useEffect(() => {
+    if (sel !== null && chosen) { lastSel.current = sel; const h = document.querySelector<HTMLElement>('#insp h2.ttl'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+    else if (lastSel.current !== null) { const id = lastSel.current; lastSel.current = null; document.querySelector<HTMLElement>(`#insp [data-row="${id}"]`)?.focus(); }
+  }, [sel, chosen?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && sel !== null && !document.querySelector('.pop.open, dialog[open]')) choose(null); };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  }, [sel]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- print patrol sheet: the 2D sheet of this area ----
+  async function printSheet() {
+    const map = mapRef.current; if (!map || !chosen) return;
+    const host = document.querySelector<HTMLElement>('[data-testid="map"]'), prev: ViewMode = host?.dataset.view === '2d' ? '2d' : '3d';
+    if (prev !== '2d') { setForced('2d'); await raf(); await Promise.race([new Promise<void>(r => map.once('idle', () => r())), new Promise<void>(r => setTimeout(r, 4000))]); }
+    await raf();
+    const frame = document.getElementById('sheet');
+    setShot({ map: map.getCanvas().toDataURL('image/png'), frame: frame?.innerHTML ?? '', frameBox: frame?.getAttribute('viewBox') ?? '0 0 1 1' });
+    await raf(); await raf();
+    let restored = false;
+    const restore = () => { if (restored) return; restored = true; window.removeEventListener('afterprint', restore); if (prev !== '2d') { setForced(prev); setTimeout(() => setForced(null), 50); } else setForced(null); };
+    window.addEventListener('afterprint', restore); setTimeout(restore, 2000);   // shortcut: some browsers never send afterprint; the view is put back after two seconds anyway
+    window.print();
+  }
+
+  // ---- what the context bar, the banner, the key and the reading say ----
+  const phoneBlock = phone ? <PastExamplesBlock items={items} onPick={pickExample} /> : null;
+  const readingNode = !ready || !forecast
+    ? (status === 'loading' ? <Skeleton label={tt('forecast.loading', 'Loading the forecast')} />
+      : status === 'error' ? <ErrorReading dayWord={dayWord} date={date} onRetry={() => void retry()} />
+      : status === 'notissued' ? <NotIssuedReading dayWord={dayWord} date={choice.date} otherIssued={choices.find(c => c.key !== key && c.issued) ? (key === 'today' ? tt('forecast.day_tomorrow', 'Tomorrow') : tt('forecast.day_today', 'Today')) : null} />
+      : <NoLiveReading dayWord={dayWord} date={choice.date} last={live?.latest} onExample={items.length ? () => pickExample(items[0]) : undefined} />)
+    : chosen
+      ? <AreaReading area={chosen} dayWord={dayWord} date={forecast.date} actions={forecast.actions} archived={!!example} view2d={view === '2d'} lookIdx={lookIdx} onLook={focusLook} onBack={() => choose(null)}
+          onPrint={() => void printSheet()} onCard={() => setCard(true)} fieldRole={role !== 'control_room'} />
+      : <RegionReading f={forecast} areas={scoped} dayWord={dayWord} archived={!!example} scene={stateFilter && scene?.state === stateFilter ? scene : null} onPick={choose} examples={phoneBlock} />;
+  const readingKey = ready ? (chosen ? `a${chosen.id}` : 'region') : status;
+
+  const banner = example
+    ? <Banner kind="example" action={<BannerButton onClick={back}>{tt('forecast.back_today', 'Back to today')}</BannerButton>}><b>{tt('forecast.example_banner', 'Past example, {{date}}.', { date: dayMonthYear(example.date, true) })}</b> {tt('forecast.example_banner2', 'Archived, not today\'s forecast.')}</Banner>
+    : status === 'error' ? <Banner kind="error" action={<BannerButton onClick={() => void retry()}>{tt('forecast.try_again', 'Try again')}</BannerButton>}><b>{tt('forecast.error_banner', '{{day}} forecast could not be loaded.', { day: `${dayWord}'s` })}</b> {tt('forecast.error_banner2', 'No older forecast is shown in its place.')}</Banner>
+    : !online && forecast ? <Banner kind="offline"><b>{tt('forecast.offline', 'Offline.')}</b> {tt('forecast.offline_text', 'Showing the forecast issued at {{time}} on {{date}}.', { time: hhmm(forecast.issued_at), date: shortDate(forecast.date) })}</Banner>
+    : null;
+
+  const keyNote = ready ? tt('forecast.key_note', 'Chance a fire is detected in the area. Not where inside it, how big or how long.')
+    : status === 'notissued' ? tt('forecast.key_none_notissued', 'No level is painted. {{day}} is not issued yet.', { day: dayWord }) : status === 'error' ? tt('forecast.key_none_error', 'No level is painted. The forecast did not load.') : status === 'loading' ? tt('forecast.key_none_loading', 'No level is painted. Loading.') : tt('forecast.key_none_nolive', 'No level is painted. No live forecast has been issued.');
+  const mapKey = { title: tt('forecast.key_title', 'Forecast level · forest land'), rows: ready ? LEVELS.map(l => ({ mark: <Swatch key={l} kind={l} />, label: LEVEL_WORD[l], note: LEVEL_FROM[l] })) : [], note: keyNote, defaultOpen: !phone };
+
+  const chips = example ? <span className="chip replay"><b>REPLAY</b><span> {tt('forecast.chip_archive', '2025 archive')}</span></span>
+    : status === 'error' ? <span className="chip">{tt('forecast.chip_forecast', 'Forecast')} <b>{tt('forecast.chip_not_received', 'not received')}</b></span>
+    : forecast ? <span className="chip">{tt('forecast.chip_forecast', 'Forecast')} <b>{tt('forecast.chip_issued', 'issued')} {hhmm(forecast.issued_at)}</b></span> : null;
+
+  const ctx = (
+    <>
+      <DaySwitch choices={choices} value={example ? null : key} onChange={pickDay} phone={phone} />
+      {items.length > 0 && <PastExamplesMenu items={items} currentKey={example?.key ?? null} onPick={pickExample} />}
+      {states.length > 1 && (
+        <select className="tbtn" aria-label={tt('forecast.state', 'State')} value={stateFilter} onChange={e => { setStateFilter(e.target.value); choose(null); }}>
+          <option value="">{tt('forecast.all_states', 'All states')}</option>{states.map(s => <option key={s} value={s}>{stateName(s)}</option>)}
+        </select>)}
+    </>
   );
-}
 
-function Detail({ area, actions }: { area: Area; actions: NonNullable<ReturnType<typeof useForecast>['data']>['actions'] }) {
-  const tt = useTt();
   return (
-    <Card title={area.name} headingLevel={3}>
-      <div className="flex flex-wrap items-center gap-3"><LevelChip level={area.level as LevelId} big /><span className="text-lg font-bold">{chanceWords(area.chance, tt)}</span><span className="text-sm text-ink-muted">{tt('forecast.detail_chance', 'chance of a fire detected here on this day')}</span></div>
-      <p className="mt-2 text-sm">{tt('forecast.detail_expected', 'About {{n}} fire spots expected out of {{c}} forest squares.', { n: area.expected_fires.toFixed(1), c: area.cells })}</p>
-      {fireSeenWords(area, tt) && <p className={`mt-2 text-sm ${area.fire_detected ? 'font-bold' : 'text-ink-muted'}`}>{fireSeenWords(area, tt)}</p>}
-      <div className="mt-2"><Reasons area={area} /></div>
-      <div className="mt-3"><WeakNote area={area} /></div>
-      <div className="mt-3"><h3 className="text-sm font-bold">{tt('forecast.do_today', 'Do today')}</h3><ActionList area={area} actions={actions} /></div>
-      <div className="mt-3"><LookList area={area} /></div>
-    </Card>
+    <>
+      <ShellSlots ctx={ctx} chips={chips} meta={stateFilter ? stateName(stateFilter) : undefined} loading={status === 'loading'}
+        reading={<Sheet open={open} onOpenChange={setOpen} section={phone ? section : undefined}><Reading contentKey={readingKey}>{readingNode}</Reading></Sheet>} section={section} />
+      <MapView label={tt('forecast.map', 'Forecast areas')} className="h-full w-full !border-0" ground={ground} bounds={bounds} fitBoundsKey={`${status}:${stateFilter}:${sel ?? 'all'}:${forecast?.date ?? ''}:${example?.key ?? ''}`}
+        fitCamera={chosen ? AREA_CAMERA : REGION_CAMERA} layerItems={LAYER_ITEMS} mapKey={mapKey} sheetGrid={chosen ? cellBox(chosen.bbox) : null} markers={markers} bannerOn={banner !== null}
+        onAreaPick={choose} onMapReady={m => { mapRef.current = m as unknown as typeof mapRef.current; }} forcedView={forced} onViewChange={setView} />
+      {banner}
+      <Toast />
+      {chosen && <AreaCard area={chosen} date={forecast!.date} dayWord={dayWord} actions={forecast!.actions} open={card} onClose={() => setCard(false)} />}
+      {chosen && ready && <PrintSheet area={chosen} date={forecast!.date} issuedAt={forecast!.issued_at} actions={forecast!.actions} shot={shot} archived={!!example} />}
+    </>
   );
 }

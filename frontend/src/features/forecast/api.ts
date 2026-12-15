@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../../app/http';
+import { ApiError, api } from '../../app/http';
 import type { DayCell, Forecast, ForestShapes, Scene, Typical } from './model';
 
 export type Dates = { dates: string[]; latest: string; mode: 'live' | 'replay'; typical?: Typical; scenes?: Scene[] };
 
-/** The dates that have a forecast, and the forecast for one of them (the newest when none is chosen). */
+/** The dates that have a forecast, and the forecast for one of them. */
+/** A real failure. A 404 only means nothing has been issued. */
+export const failed = (e: unknown): boolean => !!e && !(e instanceof ApiError && e.status === 404);
 export type Source = 'live' | 'archive';
 const base = (source: Source) => (source === 'archive' ? '/api/area-forecast/archive' : '/api/area-forecast');
 /** `archive` is the replayed days of 2025, each with the fires that were actually detected that day (for demos and checking). */
 export const useDates = (source: Source = 'live') => useQuery({ queryKey: ['area-forecast', source, 'dates'], retry: false, queryFn: () => api<Dates>(`${base(source)}/dates`) });
-export const useForecast = (date: string | null, source: Source = 'live') => useQuery({ queryKey: ['area-forecast', source, date ?? 'latest'], retry: false, staleTime: 5 * 60_000, enabled: source === 'live' || date !== null, queryFn: () => api<Forecast>(`${base(source)}/${date ?? 'latest'}`) });
+export const useForecast = (date: string | null, source: Source = 'live') => useQuery({ queryKey: ['area-forecast', source, date], retry: false, staleTime: 5 * 60_000, enabled: date !== null, queryFn: () => api<Forecast>(`${base(source)}/${date}`) });
 
 /** The forest cells of one archived day, from the risk replay (the same model run as the area forecast). Off when the risk layer is switched off on the server. */
 export const useDayCells = (day: string | null, enabled: boolean) => useQuery({

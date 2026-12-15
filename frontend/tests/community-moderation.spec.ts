@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hermetic } from './helpers';
 
 // Moderators see an advisory media check on community images. It never uses fire or smoke wording and never decides.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -8,6 +9,7 @@ const item = (id: number, over: object = {}) => ({ id, reason: 'reported', kind:
 const check = (status: string, over: object = {}) => ({ status, indications: { synthetic: 'NOT_ASSESSED', edited: 'NOT_ASSESSED', reused: 'NOT_ASSESSED' }, quality_flags: [], moderator_review_recommended: false, advisory: true, model_version: 'v1', error_code: null, limitations: [], ...over });
 
 async function open(page: Page, items: unknown[]) {
+  await hermetic(page);
   await page.addInitScript(() => {
     localStorage.setItem('resq_token', 'moderator-browser-token');
     localStorage.setItem('resq_user', JSON.stringify({ id: 7, name: 'Lead Rao', email: 'l@example.test', role: 'incident_commander' }));

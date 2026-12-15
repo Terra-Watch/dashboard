@@ -2,9 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../../app/http';
-import { Button } from '../../ui/Button';
-import { TextField } from '../../ui/Field';
-import { Notice } from '../../ui/Notice';
+import { AuthError, AuthField, AuthOk } from './AuthField';
 import { AuthLayout } from './AuthLayout';
 import { PasswordField } from './PasswordField';
 import { checkPassword } from './rules';
@@ -32,14 +30,13 @@ export function AcceptInvitePage() {
   return (
     <AuthLayout title={t('auth.invite.title', 'Set up your account')} subtitle={t('auth.invite.sub', 'You were invited by an administrator. Choose how you sign in.')}>
       {state === 'done'
-        ? <><Notice kind="success">{t('auth.invite.done', 'Your account is ready.')}</Notice><p className="mt-4"><Link to="/login" className="font-semibold underline">{t('auth.submit')}</Link></p></>
+        ? <><AuthOk>{t('auth.invite.done', 'Your account is ready.')}</AuthOk><p className="pb-links"><Link to="/login">{t('auth.submit')}</Link></p></>
         : (
-          <form onSubmit={event => void submit(event)} noValidate className="space-y-4">
-            {problem && <Notice kind="danger">{problem}</Notice>}
-            <TextField label={t('auth.register.name', 'Full name')} autoComplete="name" value={name} maxLength={100} onChange={event => setName(event.target.value)} />
+          <>{problem && <AuthError>{problem}</AuthError>}<form onSubmit={event => void submit(event)} noValidate>
+            <AuthField label={t('auth.register.name', 'Full name')} autoComplete="name" value={name} maxLength={100} onChange={event => setName(event.target.value)} />
             <PasswordField label={t('auth.reset.new')} autoComplete="new-password" hint={t('auth.register.rules')} value={password} onChange={event => setPassword(event.target.value)} />
-            <Button type="submit" block loading={busy} disabled={!check.ok || !name.trim()}>{t('auth.invite.submit', 'Create account')}</Button>
-          </form>)}
+            <button type="submit" className="btn pri" aria-busy={busy || undefined} disabled={!check.ok || !name.trim()}>{t('auth.invite.submit', 'Create account')}</button>
+          </form></>)}
     </AuthLayout>
   );
 }

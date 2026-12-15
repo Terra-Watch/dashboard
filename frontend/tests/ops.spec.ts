@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { json, mockCommunities, signedInAs } from './helpers';
+import { inMode, json, mockCommunities, signedInAs } from './helpers';
 
 const incident = (over: object = {}) => ({ id: 21, source: 'citizen', size: 'unknown', notes: 'Smoke over the ridge', status: 'reported', close_reason: null, state: 'OD', latitude: 20.3, longitude: 85.8, observed_at: '2026-10-16T08:00:00Z', created_at: new Date(Date.now() - 3_600_000).toISOString(), updated_at: new Date().toISOString(), image_assessment_status: null, ...over });
 
@@ -152,7 +152,7 @@ test.describe('Control Room', () => {
     await expect(page.getByText(/will reach|will be reached|will spread/i)).toHaveCount(0);
   });
 
-  test('Notifications: the bell shows the unread count, opening one marks it read and goes to the incident', async ({ page }) => {
+  test('Notifications: the account box shows the unread count, opening one marks it read and goes to the incident', async ({ page }) => {
     const marked: unknown[] = [];
     await page.route('**/api/inbox', route => route.fulfill(json({ unread: 2, items: [
       { id: 1, kind: 'report_unattended', message: 'Report #21 has had no officer assigned for 30 minutes.', severity: 'warning', state: 'OD', entity_type: 'incident', entity_id: '21', read: false, created_at: new Date().toISOString() },
@@ -164,6 +164,8 @@ test.describe('Control Room', () => {
     await page.route('**/api/incidents/21/history', route => route.fulfill(json({ history: [] })));
     await page.route('**/api/control-room/incidents/21/assignments', route => route.fulfill(json({ assignments: [], verifications: [] })));
     await page.goto('/ops/queue');
+    await expect(page.getByRole('button', { name: /^Account/ }).getByText('2')).toBeVisible();   // the count sits on the account box (the bell is gone with the header)
+    await page.getByRole('button', { name: /^Account/ }).click();
     await page.getByRole('button', { name: 'Notifications, 2 unread' }).click();
     await expect(page.getByText('Report with no officer')).toBeVisible();
     await page.getByRole('button', { name: /Report with no officer/ }).click();
@@ -257,19 +259,22 @@ test.describe('Control Room', () => {
     await expect.poll(() => calls).toEqual([{ action: 'remove', reason: 'Phone number in a public post' }]);
   });
 
-  test('navigation: seven destinations on the rail, current page marked', async ({ page }) => {
+  test('navigation: nine destinations on the rail in the concept order, current page marked', async ({ page }) => {
     await page.route('**/api/incidents', route => route.fulfill(json([])));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/ops/queue');
-    const rail = page.getByRole('navigation', { name: 'Main navigation' }).first();
-    await expect(rail.getByRole('link')).toHaveCount(7);
-    expect((await rail.getByRole('link').allInnerTexts()).map(x => x.trim())).toEqual(['Queue', 'Map', 'Stations', 'Satellite', 'Fire forecast', 'Field', 'Notices']);
+    const rail = page.getByRole('navigation', { name: 'Sections' });
+    await expect(rail.getByRole('link', { name: 'TerraWatch' })).toBeVisible();
+    const items = rail.locator('a.nv');
+    await expect(items).toHaveCount(9);
+    expect((await items.allInnerTexts()).map(x => x.trim())).toEqual(['Queue', 'Map', 'Fires', 'Stations', 'Forecast', 'Spread outlook', 'Around me', 'Field teams', 'Notices']);
     await expect(rail.getByRole('link', { name: 'Queue' })).toHaveAttribute('aria-current', 'page');
+    await expect(rail.locator('[aria-current="page"]')).toHaveCount(1);
   });
 
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['light', 'dark', 'sun'] as const) {
     test(`no serious accessibility violations (${scheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await inMode(page, scheme === 'light' ? 'day' : scheme === 'dark' ? 'night' : 'sun');
       await page.route('**/api/incidents', route => route.fulfill(json([incident(), incident({ id: 23, status: 'verified' })])));
       await page.route('**/api/incidents/21', route => route.fulfill(json({ ...incident(), images: [] })));
       await page.route('**/api/incidents/21/history', route => route.fulfill(json({ history: [] })));

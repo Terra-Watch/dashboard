@@ -23,8 +23,8 @@ test.describe('Animated wind on the Control Room map', () => {
     await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
     const overlay = page.locator('canvas[aria-hidden="true"]');
     await expect(overlay).toHaveCount(0);                                  // wind is off by default
-    await page.getByText('Layers & map settings').click();
-    await page.getByLabel('Animated wind').check();
+    await page.locator('.mtools button[aria-controls="layersPop"]').click();   // the Layers popover replaced "Layers & map settings"
+    await page.locator('#layersPop').getByLabel('Wind', { exact: true }).check();
     await expect(overlay).toHaveCount(1);
     await expect.poll(() => page.evaluate(() => {
       const c = document.querySelector('canvas[aria-hidden="true"]') as HTMLCanvasElement;
@@ -32,7 +32,7 @@ test.describe('Animated wind on the Control Room map', () => {
       for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++;
       return n;
     }), { timeout: 10000 }).toBeGreaterThan(500);
-    await page.getByLabel('Animated wind').uncheck();
+    await page.locator('#layersPop').getByLabel('Wind', { exact: true }).uncheck();
     await expect(overlay).toHaveCount(0);
   });
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ageLabel, byAttention, maintenance, counts, statementWords, isHigh, soundName, symbolOf, type Station } from '../src/features/stations/model.ts';
+import { ageLabel, byAttention, maintenance, counts, statementWords, isHigh, soundName, symbolOf, groupOf, groupStations, toCheckCount, peekWords, shortSay, markOf, type Station } from '../src/features/stations/model.ts';
 
 const st = (o: Partial<Station>) => ({ status: 'online', pm25: 10, pm25_vs_normal: 1, ...o }) as Station;
 
@@ -20,4 +20,25 @@ test('maintenance lists what a technician should visit for', () => {
   assert.deepEqual(maintenance(st({ status: 'offline', battery_mv: 3900, rssi: -90, snr: 5 } as Partial<Station>)), ['silent']);
   assert.deepEqual(maintenance(st({ battery_mv: 3900, rssi: -90, snr: 5, reported: { offset_km: 3 } } as unknown as Partial<Station>)), ['position']);
   assert.deepEqual(maintenance(st({ battery_mv: null, rssi: null, snr: null } as Partial<Station>)), []);
+});
+
+const tone = (name: string, tone: 'gap' | 'check' | 'watch' | 'ok', o: Partial<Station> = {}) => st({ name, statement: { key: tone === 'check' ? 'smoke_rising' : tone === 'gap' ? 'silent' : tone === 'watch' ? 'smoke_up' : 'normal', params: { minutes: 20, age_s: 4000 }, tone }, ...o });
+const t = (_k: string, d: string, o?: Record<string, unknown>) => d.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(o?.[k] ?? ''));
+test('groups (2.22): check, silent, normal; watch and ok are normal; empty groups stay empty', () => {
+  const fleet = [tone('a', 'ok'), tone('b', 'watch'), tone('c', 'gap', { status: 'offline' }), tone('d', 'check'), tone('e', 'ok')];
+  const g = groupStations(fleet);
+  assert.deepEqual(g.check.map(s => s.name), ['d']); assert.deepEqual(g.silent.map(s => s.name), ['c']); assert.deepEqual(g.normal.map(s => s.name), ['b', 'a', 'e']);
+  assert.equal(groupOf(tone('x', 'watch')), 'normal'); assert.equal(groupOf(st({ status: 'never' })), 'silent');   // no statement from an old server: silent only when it is not reporting
+  assert.equal(groupOf(st({ status: 'online' })), 'normal');
+  assert.deepEqual(groupStations([]), { check: [], silent: [], normal: [] });
+  assert.equal(peekWords(fleet, t), '1 to check · 1 silent · 3 normal');
+});
+test('rail badge counts the check tone only', () => {
+  assert.equal(toCheckCount([tone('a', 'ok'), tone('b', 'watch'), tone('c', 'gap'), tone('d', 'check'), tone('e', 'check')]), 2);
+  assert.equal(toCheckCount([tone('a', 'gap'), tone('b', 'watch')]), 0);   // silent and watch never make the badge
+  assert.equal(toCheckCount([st({})]), 0); assert.equal(toCheckCount([]), 0);
+});
+test('marks and short phrases', () => {
+  assert.equal(markOf(tone('a', 'check')), 'chk'); assert.equal(markOf(tone('a', 'gap')), 'gap'); assert.equal(markOf(tone('a', 'watch')), 'ok');
+  assert.equal(shortSay(tone('a', 'check'), t), 'Smoky air, rising 20 min'); assert.equal(shortSay(tone('a', 'gap'), t), 'Silent for 67 min'); assert.equal(shortSay(tone('a', 'ok'), t), 'Air normal');
 });

@@ -15,7 +15,7 @@ await png(read('app-icon.svg'), [512, 512], 'icon-512.png');
 await png(read('app-icon-maskable.svg'), [512, 512], 'icon-maskable-512.png');
 await png(read('app-icon.svg'), [180, 180], 'apple-touch-icon.png');
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-await page.setContent(`<style>body{margin:0;width:1200px;height:630px;background:#f5f2eb;display:grid;place-items:center;font-family:'Noto Sans',system-ui,sans-serif}.b{width:760px}.t{margin-top:28px;font-size:34px;color:#5a5247;text-align:center}</style><div><div class="b">${read('logo.svg')}</div><div class="t">Report, verify and respond to forest fires.</div></div>`);
+await page.setContent(`<style>body{margin:0;width:1200px;height:630px;background:#f2f2f0;display:grid;place-items:center;font-family:'Atkinson Hyperlegible Next',Atk,system-ui,sans-serif}.b{width:760px}.t{margin-top:28px;font-size:34px;color:#45474b;text-align:center}</style><div><div class="b">${read('logo.svg')}</div><div class="t">Report, verify and respond to forest fires.</div></div>`);
 writeFileSync(new URL('og-image.png', dir), await page.screenshot());
 await browser.close();
 console.log('brand assets written');

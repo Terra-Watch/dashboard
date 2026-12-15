@@ -1,11 +1,9 @@
 import { shrinkPhoto } from '../../lib/photo';
-import { Camera } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, OfflineError, api } from '../../app/http';
-import { Button } from '../../ui/Button';
-import { SelectField, TextArea } from '../../ui/Field';
-import { Notice } from '../../ui/Notice';
+import { Button, Group, Msg, RadioRow, TextArea } from '../../ui/ground/Form';
+import { Icon } from '../../ui/ground/icons';
 
 const OUTCOMES = [
   { value: 'confirmed', label: 'Fire confirmed' }, { value: 'not_confirmed', label: 'No fire found' }, { value: 'inconclusive', label: 'Could not tell' },
@@ -36,14 +34,13 @@ export function ObservationForm({ assignmentId, onSaved }: { assignmentId: numbe
   }
 
   return (
-    <form onSubmit={event => void submit(event)} noValidate className="space-y-3">
-      {message && <Notice kind={message.kind}>{message.text}</Notice>}
-      <SelectField label={t('field.obs.outcome', 'What did you find?')} value={outcome} onChange={event => setOutcome(event.target.value)}>
-        <option value="">{t('citizen.report.choose', 'Choose')}</option>
-        {OUTCOMES.map(item => <option key={item.value} value={item.value}>{t(`field.obs.${item.value}`, item.label)}</option>)}
-      </SelectField>
+    <form onSubmit={event => void submit(event)} noValidate className="fgrid">
+      {message && <Msg kind={message.kind}>{message.text}</Msg>}
+      <Group legend={t('field.obs.outcome', 'What did you find?')}>
+        {OUTCOMES.map(item => <RadioRow key={item.value} name="outcome" value={item.value} checked={outcome === item.value} onChange={() => setOutcome(item.value)} label={t(`field.obs.${item.value}`, item.label)} />)}
+      </Group>
       <TextArea label={t('field.obs.notes', 'What you saw')} rows={4} maxLength={5000} value={notes} onChange={event => setNotes(event.target.value)} hint={t('field.obs.notes_hint', 'Size, direction, wind, access, anything that helps the Control Room.')} />
-      <Button type="submit" block loading={busy} disabled={!ready}>{t('field.obs.save', 'Save observation')}</Button>
+      <Button type="submit" variant="primary" block loading={busy} disabled={!ready}>{t('field.obs.save', 'Save observation')}</Button>
     </form>
   );
 }
@@ -61,10 +58,10 @@ export function PhotoButton({ assignmentId, uploadPath, onDone }: { assignmentId
     finally { setBusy(false); if (input.current) input.current.value = ''; }
   }
   return (
-    <div className="space-y-2">
-      {message && <Notice kind={message.kind}>{message.text}</Notice>}
+    <div className="fgrid">
+      {message && <Msg kind={message.kind}>{message.text}</Msg>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={event => void upload(event.target.files?.[0])} />
-      <Button variant="secondary" block loading={busy} onClick={() => input.current?.click()} icon={<Camera aria-hidden="true" size={18} />}>{t('field.photo.take', 'Take or choose a photo')}</Button>
+      <Button block loading={busy} onClick={() => input.current?.click()} icon={<Icon name="capture" />}>{t('field.photo.take', 'Take or choose a photo')}</Button>
     </div>
   );
 }

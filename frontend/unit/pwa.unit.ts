@@ -54,3 +54,16 @@ test('service worker waits for the person before taking over, and keeps the file
   assert.doesNotMatch(install, /skipWaiting\(\)/);          // an update never takes over silently
   assert.match(install, /allSettled/);                       // one missing file does not stop an update
 });
+
+test('manifest icons are real PNGs of the declared size, and the favicon and apple-touch icon exist', () => {
+  const manifest = JSON.parse(readFileSync(join(root, 'public/manifest.webmanifest'), 'utf8')) as { icons: Array<{ src: string; sizes: string; type: string }> };
+  for (const icon of manifest.icons.filter(i => i.type === 'image/png')) {
+    const png = readFileSync(join(root, 'public', icon.src));
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes, icon.src);
+  }
+  assert.ok(existsSync(join(root, 'public/brand/logo-mark.svg')));
+  const apple = readFileSync(join(root, 'public/brand/apple-touch-icon.png'));
+  assert.equal(apple.readUInt32BE(16), 180);
+  assert.doesNotMatch(readFileSync(join(root, 'public/brand/logo-mark.svg'), 'utf8'), /c2410c|ff7a3d/);
+});

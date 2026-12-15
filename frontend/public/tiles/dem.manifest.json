@@ -1,0 +1,56 @@
+{
+  "source": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png (AWS Open Data Terrain Tiles; SRTM, GMTED and others)",
+  "encoding": "Terrarium (elevation m = R*256 + G + B/256 - 32768), re-encoded lossless WebP, 256 px",
+  "built_utc": "2026-12-15T07:33:16Z",
+  "python": "3.11.15",
+  "pillow": "13.0.0",
+  "pmtiles_cli": "pmtiles dev, commit none, built at unknown",
+  "archives": [
+    {
+      "file": "dem.pmtiles",
+      "bytes": 92115284,
+      "sha256": "0fd961b2c0ab04fff80562d0be2fb784d980545fce5fc838c42d4ef3bb0a2f63",
+      "tiles": 2427,
+      "tiles_per_zoom": {
+        "5": 8,
+        "6": 19,
+        "7": 49,
+        "8": 149,
+        "9": 487,
+        "10": 1715
+      },
+      "zooms": [
+        5,
+        10
+      ],
+      "bbox_w_s_e_n": [
+        72.5,
+        8.0,
+        97.5,
+        33.5
+      ],
+      "source_png_bytes": 137841781
+    },
+    {
+      "file": "dem-fires.pmtiles",
+      "bytes": 4180506,
+      "sha256": "f37099562b6604ac8d18c593b9e594499c26a72da4700d7554e0c39620d6c84c",
+      "tiles": 195,
+      "tiles_per_zoom": {
+        "11": 45,
+        "12": 150
+      },
+      "zooms": [
+        11,
+        12
+      ],
+      "bbox_w_s_e_n": [
+        77.05576,
+        14.06122,
+        82.72467,
+        20.58466
+      ],
+      "source_png_bytes": 7007734
+    }
+  ]
+}

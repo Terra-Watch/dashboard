@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { json, mockCommunities, signedInAs } from './helpers';
+import { inMode, json, mockCommunities, signedInAs } from './helpers';
 
 const PEOPLE = {
   staff: [
@@ -30,6 +30,7 @@ test.describe('Administration', () => {
 
   test('invite needs a role and communities, shows the link when email is not set up, and requests can be started or handled', async ({ page }) => {
     await signedInAs(page, 'admin', 'Admin Rao');
+    await mockCommunities(page);                                   // the invitation form lists communities; they used to come from whatever backend was running
     const calls: Array<{ url: string; body: unknown }> = [];
     await page.route('**/api/admin/people', route => route.fulfill(json(PEOPLE)));
     await page.route('**/api/auth/invites', route => { calls.push({ url: 'invite', body: JSON.parse(route.request().postData() ?? '{}') }); return route.fulfill(json({ token: 'tok123', link: '/invite/tok123', emailed: false, email: 'new@x.in' })); });
@@ -97,9 +98,9 @@ test.describe('Administration', () => {
     expect(bodies[0].state).toBe('OD');
   });
 
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['day', 'night', 'sun'] as const) {
     test(`no serious accessibility violations (${scheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await inMode(page, scheme);
       await signedInAs(page, 'admin', 'Admin Rao');
       await page.route('**/api/admin/people', route => route.fulfill(json(PEOPLE)));
       for (const path of ['/ops/admin', '/invite/tok123', '/request-access']) {

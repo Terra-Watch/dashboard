@@ -12,7 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         <h1 className="text-2xl">Something went wrong on this screen</h1>
         <p>Your reports are safe. Reload the page, or go back to your reports. If anyone is in danger, call the emergency number.</p>
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-rq bg-action px-4 font-bold text-on-action">Reload</button>
+          <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-rq bg-sel px-4 font-bold text-sel-ink">Reload</button>
           <a href="/" className="inline-flex min-h-11 items-center font-semibold underline">Home</a>
         </div>
       </div>

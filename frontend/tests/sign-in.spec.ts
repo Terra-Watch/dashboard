@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { inMode, type Mode } from './helpers';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const user = (role: string) => ({ id: 5, email: 'x@example.test', name: 'Asha', role });
@@ -130,13 +131,43 @@ test.describe('forgot and reset password', () => {
   });
 });
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`auth pages have no serious accessibility violations (${scheme})`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    for (const path of ['/login', '/register', '/forgot', '/reset?token=abc']) {
-      await page.goto(path);
-      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-      expect(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical').map(item => `${path} ${item.id}`)).toEqual([]);
+for (const mode of ['day', 'night', 'sun'] as Mode[]) {
+  test(`auth pages have no serious accessibility violations (${mode}, desk and phone)`, async ({ page }) => {
+    await inMode(page, mode);
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      for (const path of ['/login', '/register', '/forgot', '/reset?token=abc', '/offline']) {
+        await page.goto(path);
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        expect(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical').map(item => `${path} ${item.id}`)).toEqual([]);
+      }
     }
   });
 }
+
+for (const mode of ['day', 'night', 'sun'] as Mode[]) {
+  test(`the sign-in error state has no serious accessibility violations (${mode})`, async ({ page }) => {
+    await inMode(page, mode);
+    await page.route('**/api/auth/sign-in', route => route.fulfill(json({ detail: 'Invalid email or password.' }, 401)));
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).toContainText('Enter your email and password.');
+    await fill(page);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical').map(item => item.id)).toEqual([]);
+  });
+}
+
+test('the sign-in panel follows concept A: 392 px, 1px line, 22/700 title, full-width primary', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/login');
+  const css = (sel: string, prop: string) => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+  expect(await css('.pb-card', 'width')).toBe('392px');
+  expect(await css('.pb-card', 'border-top-width')).toBe('1px');
+  expect(await css('h1', 'font-size')).toBe('22px');
+  expect(await css('h1', 'font-weight')).toBe('700');
+  expect(await css('.btn.pri', 'width')).toBe('354px');
+  expect(await css('.pb', 'background-color')).toBe('rgb(242, 242, 240)');
+});

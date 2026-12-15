@@ -3,10 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, api } from '../../../app/http';
-import { Button } from '../../../ui/Button';
-import { TextField } from '../../../ui/Field';
-import { Notice } from '../../../ui/Notice';
-import { Skeleton } from '../../../ui/Page';
+import { Fld, Loading, Note } from '../parts';
 import { CHAT_MAX, looksLikeEmergency, nextPollDelay } from '../../community/communityLogic';
 import { formatWhen } from '../format';
 
@@ -56,23 +53,23 @@ export function ChatTab({ room }: { room: string }) {
   }
 
   return (
-    <div className="space-y-3">
-      {settings?.frozen && <Notice kind="warning">{t('citizen.chat.frozen', 'This room is paused by moderators. You can read it but not post.')}</Notice>}
-      {settings && settings.slow_mode_seconds > 0 && !settings.frozen && <Notice kind="info">{t('citizen.chat.slow', { seconds: settings.slow_mode_seconds, defaultValue: 'Slow mode: one message every {{seconds}} seconds.' })}</Notice>}
-      {failures > 0 && <Notice kind="warning">{t('citizen.chat.stale', 'Chat could not refresh. Showing the last messages; trying again.')}</Notice>}
-      <div className="relative">
-        <div ref={listRef} role="log" aria-live="polite" aria-label={t('nav.community')} className="max-h-96 min-h-48 space-y-2 overflow-y-auto rounded-panel border border-line bg-surface p-3" onScroll={event => { const el = event.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) setNewCount(0); }}>
-          {chat.isLoading ? <Skeleton lines={4} /> : !items.length ? <p className="text-ink-muted">{t('citizen.chat.empty', 'No messages yet. Say hello.')}</p>
-            : items.map(item => <p key={item.id} className="border-t border-line pt-2 first:border-0 first:pt-0"><strong>{item.author?.name || t('citizen.community.member', 'Member')}</strong>{item.badge ? <span className="ml-1 rounded-full bg-action px-2 py-0.5 text-xs font-bold text-on-action">{item.badge}</span> : null} <span className="text-sm text-ink-muted">{formatWhen(item.created_at)}</span><br />{item.content}</p>)}
+    <div>
+      {settings?.frozen && <div className="blk"><Note kind="warning">{t('citizen.chat.frozen', 'This room is paused by moderators. You can read it but not post.')}</Note></div>}
+      {settings && settings.slow_mode_seconds > 0 && !settings.frozen && <div className="blk"><Note>{t('citizen.chat.slow', { seconds: settings.slow_mode_seconds, defaultValue: 'Slow mode: one message every {{seconds}} seconds.' })}</Note></div>}
+      {failures > 0 && <div className="blk"><Note kind="warning">{t('citizen.chat.stale', 'Chat could not refresh. Showing the last messages; trying again.')}</Note></div>}
+      <div style={{ position: 'relative', borderBottom: '1px solid var(--c-line)' }}>
+        <div ref={listRef} role="log" aria-live="polite" aria-label={t('nav.community')} className="cz-log" onScroll={event => { const el = event.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) setNewCount(0); }}>
+          {chat.isLoading ? <Loading lines={4} /> : !items.length ? <p className="cz-lim">{t('citizen.chat.empty', 'No messages yet. Say hello.')}</p>
+            : items.map(item => <p key={item.id}><strong>{item.author?.name || t('citizen.community.member', 'Member')}</strong>{item.badge ? <span className="cz-chip official" style={{ marginLeft: 6 }}>{item.badge}</span> : null} <small>{formatWhen(item.created_at)}</small><br />{item.content}</p>)}
         </div>
-        {newCount > 0 && <button type="button" className="absolute bottom-2 left-1/2 min-h-11 -translate-x-1/2 rounded-full bg-action px-4 font-semibold text-on-action shadow-md" onClick={() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; setNewCount(0); }}>{t('citizen.chat.new', { count: newCount, defaultValue: '{{count}} new' })}</button>}
+        {newCount > 0 && <button type="button" className="btn pri" style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', minHeight: 40 }} onClick={() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; setNewCount(0); }}>{t('citizen.chat.new', { count: newCount, defaultValue: '{{count}} new' })}</button>}
       </div>
-      <form onSubmit={event => void send(event)} noValidate className="space-y-2">
-        {problem && <Notice kind="danger">{problem}</Notice>}
-        {info && <Notice kind="info">{info}</Notice>}
-        {looksLikeEmergency(text) && <Notice kind="warning" title={t('citizen.community.emergency_title', 'Is this an emergency?')}>{t('citizen.community.emergency', 'Nobody is told when you post here.')} <Link className="font-bold underline" to="/citizen/report">{t('nav.report')}</Link></Notice>}
-        <div className="flex items-end gap-2"><div className="flex-1"><TextField label={t('citizen.chat.message', 'Message')} maxLength={CHAT_MAX} value={text} onChange={event => setText(event.target.value)} disabled={Boolean(settings?.frozen)} /></div><Button type="submit" loading={busy} disabled={!text.trim() || Boolean(settings?.frozen)}>{t('citizen.chat.send', 'Send')}</Button></div>
-        <p className="text-sm text-ink-muted">{t('citizen.chat.note', 'Updates about every 15 seconds. This is not an emergency channel.')} {text.length}/{CHAT_MAX}</p>
+      <form onSubmit={event => void send(event)} noValidate className="blk cz-stack">
+        {problem && <Note kind="danger">{problem}</Note>}
+        {info && <Note>{info}</Note>}
+        {looksLikeEmergency(text) && <Note kind="warning" title={t('citizen.community.emergency_title', 'Is this an emergency?')}>{t('citizen.community.emergency', 'Nobody is told when you post here.')} <Link to="/citizen/report">{t('nav.report')}</Link></Note>}
+        <div className="cz-row" style={{ alignItems: 'end', flexWrap: 'nowrap' }}><div style={{ flex: 1 }}><Fld label={t('citizen.chat.message', 'Message')}><input maxLength={CHAT_MAX} value={text} onChange={event => setText(event.target.value)} disabled={Boolean(settings?.frozen)} /></Fld></div><button type="submit" className="btn pri" disabled={busy || !text.trim() || Boolean(settings?.frozen)}>{t('citizen.chat.send', 'Send')}</button></div>
+        <p className="cz-lim">{t('citizen.chat.note', 'Updates about every 15 seconds. This is not an emergency channel.')} {text.length}/{CHAT_MAX}</p>
       </form>
     </div>
   );

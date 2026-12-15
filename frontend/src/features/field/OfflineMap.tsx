@@ -1,9 +1,11 @@
-import { Download, Trash2 } from 'lucide-react';
+import { Icon } from '../../ui/ground/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 
+// NOT DONE, by the owner's decision (2026-12-15): the 92 MB elevation file (public/tiles/dem.pmtiles) is not saved for offline use. Offline, the map shows the saved base map and
+// the 2D sheet; 3D terrain and the ground section need the elevation tiles and so need a network until the owner decides otherwise (then add the file to ARCHIVE and sw.js).
 const MAP_CACHE = 'tw-map-v1';
 const ARCHIVE = '/tiles/resq-basemap.pmtiles';
 const STAMP_KEY = 'tw.map.saved';
@@ -61,9 +63,9 @@ export function OfflineMapControl() {
   if (!supported) return <Notice kind="warning">{t('field.offline.unsupported', 'This browser cannot keep a map for offline use.')}</Notice>;
   const percent = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : null;
   return (
-    <section aria-labelledby="offline-map" className="space-y-2 rounded-rq border border-line bg-surface p-3">
+    <section aria-labelledby="offline-map" className="space-y-2">
       <h2 id="offline-map" className="font-bold">{t('field.offline.title', 'Map on this phone')}</h2>
-      <p className="text-sm text-ink-muted">
+      <p className="text-sm text-ink2">
         {saved
           ? t('field.offline.saved', 'Saved {{when}} · {{size}}. The map works without a network.', { when: new Date(saved.at).toLocaleString(), size: megabytes(saved.bytes) })
           : t('field.offline.not_saved', 'Not saved. Save it on Wi-Fi before going out of coverage; the file is about 37 MB.')}
@@ -76,8 +78,8 @@ export function OfflineMapControl() {
       )}
       {problem && <Notice kind="danger">{problem}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={save} loading={!!progress} icon={<Download aria-hidden="true" size={18} />}>{saved ? t('field.offline.update', 'Update saved map') : t('field.offline.save', 'Save map for offline')}</Button>
-        {saved && <Button variant="ghost" onClick={remove} icon={<Trash2 aria-hidden="true" size={18} />}>{t('field.offline.remove', 'Remove saved map')}</Button>}
+        <Button variant="secondary" onClick={save} loading={!!progress} icon={<Icon name="download" size={18} />}>{saved ? t('field.offline.update', 'Update saved map') : t('field.offline.save', 'Save map for offline')}</Button>
+        {saved && <Button variant="ghost" onClick={remove} icon={<Icon name="trash" size={18} />}>{t('field.offline.remove', 'Remove saved map')}</Button>}
       </div>
     </section>
   );

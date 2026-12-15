@@ -1,259 +1,215 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { json, signedInAs } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { inMode, json, signedInAs, type Mode } from './helpers';
 
-const now = Date.now();
-const incident = (over: object = {}) => ({ id: 21, source: 'citizen', size: 'unknown', notes: 'Smoke over the ridge', status: 'verified', close_reason: null, state: 'OD', latitude: 20.3, longitude: 85.8, observed_at: new Date(now - 3_600_000).toISOString(), created_at: new Date(now - 3_600_000).toISOString(), updated_at: new Date(now).toISOString(), ...over });
-const freshness = { source: 'nasa-firms', fetched_at: new Date(now).toISOString(), age_seconds: 600, stale: null };
+// Ops Map rewritten for the concept A redesign (MAP_PLAN 13). The old chip/preset/list-toggle/legend/imagery tests described controls that no longer exist; their meaning is kept below
+// (window, deep link, every item listed, unconfirmed words, offline, source down, legend explains marks). The two pixel snapshots stay removed (software WebGL is flaky); the last block reads the map canvas instead and checks it is not blank.
+// Fixed at 12:00 India time today: the Today window starts at midnight, so mock times of 'an hour ago' fell outside it when the suite ran just after midnight.
+const ist = new Date(Date.now() + 5.5 * 3_600_000);
+const now = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 6, 30);
+const iso = (min: number) => new Date(now - min * 60_000).toISOString();
+const incident = (o: object = {}) => ({ id: 21, source: 'citizen', size: 'unknown', notes: 'Smoke over the ridge', status: 'verified', close_reason: null, state: 'OD', latitude: 20.3, longitude: 85.8, observed_at: iso(60), created_at: iso(60), updated_at: iso(30), ...o });
+const hs = (id: number, g: string | null, min = 30) => ({ id, satellite: 'VIIRS_NOAA20_NRT', acq_datetime: iso(min), latitude: 20.4 + id * 0.01, longitude: 85.9, frp: 3, confidence: 'nominal', forest_state: 'OD', age_minutes: min, quality_group: g, quality_reasons: g === 'known_source' ? ['industrial_near'] : [] });
+const DETS = [hs(1, 'likely'), hs(2, 'unconfirmed'), hs(3, 'known_source'), hs(4, 'outside_forest'), hs(5, null)];
+const freshness = { source: 'nasa-firms', fetched_at: iso(10), age_seconds: 600, stale: null };
+const place = { name: 'Pathara', kind: 'village', lat: 20.5, lon: 85.7, km: 1.3, bearing: 'S', on_side: true };
+const fire = { id: 'abc0123456', lat: 20.5, lon: 85.7, bbox: [85.69, 20.49, 85.71, 20.51], first_seen: iso(600), last_seen: iso(40), age_h: 3, n_det: 9, n_passes: 3, area_km2: 3.1, frp_sum: 40, status: 'growing', kind: 'likely', grew_toward: 'SE', grew_deg: 135, passes: [], places: [place], nearest: place, multi: true, tasked: false, attention: 60 };
+const station = { id: 5, node_id: 5, name: 'Ridge 5', latitude: 20.2, longitude: 85.6, state: 'OD', expected_interval_s: 600, notes: '', status: 'online', age_s: 60, last_heard: iso(1), temp_c: 30, humidity_pct: 40, pm25: 10, pm10: 12, battery_mv: 4000, rssi: -90, snr: 5, hops: 1, pm25_normal: 10, pm25_vs_normal: 1, last_sound: null, heard: null, statement: { key: 'chainsaw', params: { n: 3 }, tone: 'check' } };   // a station to check is listed first; normal ones collapse into "N more reporting normally"
+const news = { id: 'g1', type: 'flood', title: 'Flood in Assam', level: 'Orange', started: '2026-12-10', updated: iso(120), lat: 26.2, lon: 91.7, url: 'https://example.test/g1' };
 
-test.describe('Control Room map', () => {
-  test.beforeEach(async ({ page }) => {
-    await signedInAs(page, 'incident_commander', 'Lead Rao');
-    await page.route('**/api/ops/settings', route => route.fulfill(json({ corroboration: null, exposure_radii_km: null, scenario_enabled: false })));
-    await page.route('**/api/community/list', route => route.fulfill(json({ items: [] })));
-    await page.route('**/api/inbox**', route => route.fulfill(json({ items: [] })));
-    await page.route('**/api/area-forecast/archive/dates', route => route.fulfill(json({ dates: [], latest: null, mode: 'live' })));
-    await page.route('**/api/risk/status', route => route.fulfill(json({ max_age_hours: 48, runs: {} })));
-    await page.route('**/api/incidents', route => route.fulfill(json([incident(), incident({ id: 22, status: 'reported', latitude: 20.5, longitude: 85.9 }), incident({ id: 23, status: 'closed' }), incident({ id: 24, created_at: new Date(now - 30 * 3_600_000).toISOString(), latitude: 20.1, longitude: 85.5 })])));
-    await page.route('**/api/incidents/**', route => route.fulfill(json({ ...incident(), images: [] })));
-    await page.route('**/api/stations**', route => route.fulfill(json({ label: 'test', items: [] })));
-    await page.route('**/api/hotspots**', route => route.fulfill(json({ items: [{ id: 1, satellite: 'VIIRS_SNPP_NRT', acq_datetime: new Date(now - 600_000).toISOString(), latitude: 20.31, longitude: 85.81, frp: 4, age_minutes: 10 }], freshness, label: 'x' })));
-    await page.route('**/api/weather/context**', route => route.fulfill(json({ wind_speed_ms: 4.5, wind_dir_deg: 225, valid_time: new Date(now).toISOString(), freshness: { source: 'open-meteo', fetched_at: new Date(now).toISOString(), age_seconds: 120, stale: null } })));
-    await page.route('**/api/weather/wind-grid**', route => route.fulfill(json({ lats: [5, 38], lons: [66, 100], u: [[1, 1], [1, 1]], v: [[1, 1], [1, 1]], valid_time: new Date(now).toISOString() })));
-    await page.route('**/api/bearings**', route => route.fulfill(json({ label: 'test', wedges: [], areas: [] })));
-    await page.route('**/api/notices**', route => route.fulfill(json({ items: [] })));
+async function setup(page: Page, o: { dets?: unknown[]; detsStatus?: number } = {}) {
+  await page.clock.setFixedTime(now);
+  await signedInAs(page, 'incident_commander', 'Lead Rao');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/ops/settings', r => r.fulfill(json({ corroboration: null, exposure_radii_km: null, scenario_enabled: false })));
+  await page.route('**/api/community/list', r => r.fulfill(json({ items: [] })));
+  await page.route('**/api/area-forecast/archive/dates', r => r.fulfill(json({ dates: [], latest: null, mode: 'live' })));
+  await page.route('**/api/incidents', r => r.fulfill(json([incident(), incident({ id: 22, status: 'reported', latitude: 20.5, longitude: 85.9, source: 'citizen' }), incident({ id: 23, status: 'closed' }), incident({ id: 24, created_at: iso(30 * 60), observed_at: iso(30 * 60) })])));
+  await page.route('**/api/stations**', r => r.fulfill(json({ label: 't', items: [station] })));
+  await page.route('**/api/hotspots**', r => o.detsStatus ? r.fulfill(json({ detail: 'x' }, o.detsStatus)) : r.fulfill(json({ items: o.dets ?? DETS, freshness, label: 'x' })));
+  await page.route(/\/api\/fires(\?.*)?$/, r => r.fulfill(json({ generated_at: iso(1), window_h: 96, counts: { active: 1, growing: 1, near_village: 1, no_task: 1, single: 0 }, items: [fire] })));
+  await page.route('**/api/ops/events/news', r => r.fulfill(json({ items: [news], partial: false })));
+  await page.route('**/api/weather/context**', r => r.fulfill(json({ wind_speed_ms: 4.5, wind_dir_deg: 225, valid_time: iso(0), freshness: { source: 'om', fetched_at: iso(2), age_seconds: 120, stale: null } })));
+  await page.route('**/api/weather/wind-grid**', r => r.fulfill(json({ lats: [5, 38], lons: [66, 100], u: [[1, 1], [1, 1]], v: [[1, 1], [1, 1]], valid_time: iso(0) })));
+  await page.route('**/api/bearings**', r => r.fulfill(json({ label: 't', wedges: [], areas: [] })));
+  await page.route('**/api/notices**', r => r.fulfill(json({ items: [] })));
+  await page.route('**/api/ops/events/scenes**', r => r.fulfill(json({ items: [{ date: '2026-12-12', cloud: 5 }] })));
+}
+const insp = (p: Page) => p.locator('#insp');
+
+test.describe('Ops Map', () => {
+  test('lists every kind in its group, every detection listed, and says not confirmed', async ({ page }) => {
+    await setup(page); await page.goto('/ops/map');
+    await expect(insp(page).getByRole('heading', { level: 2, name: 'Events' })).toBeVisible();
+    for (const h of ['Incidents', 'Fires from satellite · not confirmed', 'Satellite detections · not confirmed', 'Stations · illustrative', 'Outside alerts · context only']) await expect(insp(page).locator('h3', { hasText: h })).toBeVisible();
+    await expect(insp(page).locator('.rows').nth(2).locator('.row')).toHaveCount(DETS.length);      // known-source and outside-forest detections are listed too (O2)
+    await expect(insp(page).locator('.row', { hasText: 'Incident 22' })).toContainText('not confirmed');
+    await expect(insp(page).getByText('Incident 23')).toHaveCount(0);                                // closed incidents stay out; the old one is outside Today
+    await expect(page.getByTestId('map')).toHaveAttribute('data-points', String(DETS.length));         // every detection is drawn as a mark
+    await expect(page.locator('[data-kind="incident"]')).toHaveCount(2);
+    await expect(page.locator('[data-kind="fire"]')).toHaveAttribute('aria-label', /not confirmed/);
+    for (const l of await page.locator('.flag.unc').all()) await expect(l).toHaveAttribute('aria-label', /not confirmed/);
   });
 
-  test('map controls stay clear of map zoom buttons', async ({ page }) => {
+  test('a link opens the event; the fire reading has pass rows, no GIBS request before Show picture, and Copy link works', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await setup(page); const gibs: string[] = []; await page.route('https://gibs.earthdata.nasa.gov/**', r => { gibs.push(r.request().url()); return r.abort(); });
+    await page.goto('/ops/map?event=fabc0123456');
+    await expect(insp(page).locator('.ttl')).toContainText('Fire near Pathara');
+    await expect(insp(page).locator('.stat')).toContainText('not confirmed');
+    await expect(insp(page).locator('.passes button')).toHaveCount(1);
+    await expect(insp(page)).toContainText('No spread outlook is made for a fire that is burning now');
+    expect(gibs).toHaveLength(0);
+    await insp(page).getByRole('button', { name: 'Show picture' }).click();
+    await expect(insp(page)).toContainText('sends this place to NASA GIBS');
+    await expect.poll(() => gibs.length).toBeGreaterThan(0);
+    await insp(page).getByRole('button', { name: 'Copy link' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('event=fabc0123456');
+    await expect(insp(page).getByRole('link', { name: 'Open fire' })).toHaveAttribute('href', '/ops/fires/abc0123456');
+  });
+
+  test('station reading opens the station; outside alert has a source link and no ground section; Escape goes back to the row', async ({ page }) => {
+    await setup(page); await page.goto('/ops/map');
+    await insp(page).locator('.row', { hasText: 'Ridge 5' }).click();
+    await expect(insp(page).getByRole('link', { name: 'Open station' })).toHaveAttribute('href', '/ops/stations/5');
+    await expect(insp(page)).toContainText('illustrative');
+    await page.keyboard.press('Escape');
+    await expect(insp(page).locator('.ttl')).toHaveText('Events');
+    await expect(insp(page).locator('.row', { hasText: 'Ridge 5' })).toBeFocused();
+    await insp(page).locator('.row', { hasText: 'Flood in Assam' }).click();
+    await expect(insp(page).getByRole('link', { name: 'Open source (GDACS)' })).toHaveAttribute('href', 'https://example.test/g1');
+    await expect(page.locator('.prof-h')).toContainText('No ground section for an outside alert');
+  });
+
+  test('the window seg and the Events toggle: Today is the default, Events closes the reading and gives its width to the map', async ({ page }) => {
+    await setup(page); await page.goto('/ops/map');
+    const seg = page.getByRole('group', { name: 'Time window' });
+    await expect(seg.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
+    await seg.getByRole('button', { name: '3 days' }).click();
+    await expect(insp(page).locator('.row', { hasText: 'Incident 21' })).toBeVisible();
+    const toggle = page.getByRole('button', { name: /^Events/ });
+    await expect(toggle).toHaveAttribute('aria-controls', 'insp'); await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'false'); await expect(insp(page)).toHaveCount(0);
+  });
+
+  test('ArrowDown moves between rows of different groups', async ({ page }) => {
+    await setup(page); await page.goto('/ops/map');
+    const rows = insp(page).locator('.row'); await rows.first().focus();
+    const n = await rows.count();
+    for (let i = 1; i < n; i++) await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(n - 1)).toBeFocused();
+  });
+
+  test('satellite not loaded: the chip says so, the note offers Retry, incidents are still listed; layer off says "layer off"', async ({ page }) => {
+    await setup(page, { detsStatus: 500 }); await page.goto('/ops/map');
+    await expect(page.locator('.chip.down')).toContainText('Satellite not loaded');
+    await expect(insp(page)).toContainText('Satellite detections did not load');
+    await expect(insp(page).locator('.row', { hasText: 'Incident 21' })).toBeVisible();
+    await page.locator('.mtools button[aria-controls="layersPop"]').click();
+    await page.getByLabel(/Satellite detections/).uncheck();
+    await expect(page.locator('.chips .chip', { hasText: 'Satellite' })).toContainText('layer off');
+  });
+
+  test('empty window: both Widen buttons and the "does not mean there is no fire" sentence; offline shows the banner', async ({ page, context }) => {
+    await setup(page, { dets: [] }); await page.route('**/api/incidents', r => r.fulfill(json([]))); await page.route(/\/api\/fires(\?.*)?$/, r => r.fulfill(json({ generated_at: iso(1), window_h: 96, counts: { active: 0, growing: 0, near_village: 0, no_task: 0, single: 0 }, items: [] })));
+    await page.route('**/api/ops/events/news', r => r.fulfill(json({ items: [], partial: false }))); await page.route('**/api/stations**', r => r.fulfill(json({ label: 't', items: [] })));
     await page.goto('/ops/map');
-    await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await expect(page.locator('#control-room-sidebar')).toBeHidden();
-    const overlapsZoom = await page.evaluate(() => {
-      const controls = document.querySelector('[aria-label="Map controls"]')!.getBoundingClientRect();
-      const zoom = document.querySelector('.maplibregl-ctrl-top-right')!.getBoundingClientRect();
-      return controls.left < zoom.right && controls.right > zoom.left && controls.top < zoom.bottom && controls.bottom > zoom.top;
-    });
-    expect(overlapsZoom).toBe(false);
+    await expect(insp(page).getByRole('button', { name: 'Widen to 24 h' })).toBeVisible(); await expect(insp(page).getByRole('button', { name: 'Widen to 3 days' })).toBeVisible();
+    await expect(insp(page)).toContainText('does not mean there is no fire');
+    await context.setOffline(true);
+    await expect(page.getByRole('status').filter({ hasText: /^.*Offline\. Showing what was saved/ })).toBeVisible();
   });
 
-  test('opening navigation keeps map overlays out of the drawer and Events rail', async ({ page }) => {
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: 'Open menu' }).click();
-    const bounds = await page.evaluate(() => {
-      const drawer = document.querySelector('#control-room-sidebar')!.getBoundingClientRect();
-      const controls = document.querySelector('[aria-label="Map controls"]')!.getBoundingClientRect();
-      const events = document.querySelector('[aria-label="Events"]')!.getBoundingClientRect();
-      const imagery = document.querySelector('[data-testid="ops-imagery-control"]')!.getBoundingClientRect();
-      return { drawerRight: drawer.right, controlsLeft: controls.left, controlsRight: controls.right, eventsLeft: events.left, imageryLeft: imagery.left };
-    });
-    expect(bounds.controlsLeft).toBeGreaterThanOrEqual(bounds.drawerRight);
-    expect(bounds.controlsRight).toBeLessThanOrEqual(bounds.eventsLeft);
-    expect(bounds.imageryLeft).toBeGreaterThanOrEqual(bounds.drawerRight);
-    await page.getByRole('button', { name: 'Close menu' }).click();
-    await expect(page.locator('#control-room-sidebar')).toBeHidden();
+  test('no request leaves the site origin before a click, and no score, fire power or percentage is shown', async ({ page }) => {
+    const outside: string[] = []; await setup(page);
+    page.on('request', r => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname) && u.protocol.startsWith('http')) outside.push(r.url()); });
+    await page.goto('/ops/map'); await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
+    await insp(page).locator('.row', { hasText: 'Detection' }).first().click();
+    const text = await page.evaluate(() => document.body.innerText.replace(/\d+% cloud/g, ''));
+    expect(text).not.toMatch(/\d+\s?%/); expect(text.toLowerCase()).not.toMatch(/\bscore\b|\bfrp\b|fire power/);
+    expect(outside).toEqual([]);
   });
 
-  test('archive map shows observed fire detections only and hides forecast overlays', async ({ page }) => {
-    const area = (id: number, level: string, fire: boolean) => ({ id, name: `near A${id}`, state: 'OD', lat: 20.25, lon: 85.75 + (id - 40171) * 0.5, bbox: [85.5 + (id - 40171) * 0.5, 20, 86 + (id - 40171) * 0.5, 20.5], cells: 10, chance: 0.5, expected_fires: 1, usual_fires: 1, usual_chance: 0.3, level, reliable: true, fire_detected: fire });
-    const day = { date: '2025-03-18', mode: 'replay', issued_at: '2025-03-17T05:00:00+00:00', levels: [], actions: [], label: '', model: {}, week_of_year: 12, areas: [area(40171, 'extreme', true), area(40172, 'none', true)]   /* ids are 0.5-degree blocks: floor(lat/0.5)*1000 + floor(lon/0.5) */, summary: { none: 1, moderate: 0, high: 0, extreme: 1 }, areas_scored: 2, scope: 'all', note: '',
-      outcome: { areas_with_fire: 2, in_high_or_extreme: 1, areas_rated_high_or_extreme: 1, of_those_with_fire: 1 }, fire_cells: [[20.25, 85.75, 1.0], [20.35, 85.75, 0.55], [20.25, 86.25, 0.3]] };
-    await page.route('**/api/area-forecast/archive/dates', route => route.fulfill(json({ dates: ['2025-03-18'], latest: '2025-03-18', mode: 'replay' })));
-    await page.route('**/api/area-forecast/archive/2025-03-18', route => route.fulfill(json(day)));
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: 'Demo (archive)' }).click();
-    const map = page.getByTestId('map');
-    await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await expect(map).toHaveAttribute('data-points', '3');
-    await expect(map).toHaveAttribute('data-polygons', '0');
-    await expect(map).toHaveAttribute('data-risk-cells', '0');
-    await expect(page.getByRole('region', { name: 'Map controls' }).getByText(/Forecast/)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Live', exact: true }).click();
-    await expect(map).not.toHaveAttribute('data-points', '3');
+  test('the Layers popover lists the Ops layers and wind is off by default; the map key explains the marks in words', async ({ page }) => {
+    await setup(page); await page.goto('/ops/map');
+    const key = page.getByTestId('map-key');
+    await expect(key).toBeVisible(); await expect(key).toContainText('Detection, likely group'); await expect(key).toContainText('Known source or outside forest'); await expect(key).toContainText('illustrative');
+    await page.locator('.mtools button[aria-controls="layersPop"]').click();
+    for (const l of ['Incidents', 'Fires from satellite', 'Satellite detections', 'Where reports point', 'Stations', 'Outside alerts', 'Wind', 'Notice areas']) await expect(page.locator('#layersPop')).toContainText(l);
+    await expect(page.locator('#layersPop')).toContainText('No satellite photo base map');
+    await expect(page.getByLabel('Wind', { exact: true })).not.toBeChecked();
+    await page.locator('#layersPop').getByLabel('Incidents', { exact: true }).uncheck(); await page.locator('#layersPop').getByLabel('Where reports point').uncheck();
+    await expect(key).not.toContainText('Incident, reported'); await expect(key).not.toContainText('Incident, a person has it');
   });
 
-  test('archive scenes filter observed fire detections by state and day', async ({ page }) => {
-    const area = (id: number, level: string, fire: boolean) => ({ id, name: `near A${id}`, state: 'OD', lat: 20.25, lon: 85.75 + (id - 40171) * 0.5, bbox: [85.5 + (id - 40171) * 0.5, 20, 86 + (id - 40171) * 0.5, 20.5], cells: 10, chance: 0.5, expected_fires: 1, usual_fires: 1, usual_chance: 0.3, level, reliable: true, fire_detected: fire });
-    const day = { date: '2025-03-18', mode: 'replay', issued_at: '2025-03-17T05:00:00+00:00', levels: [], actions: [], label: '', model: {}, week_of_year: 12, areas: [area(40171, 'extreme', true), area(40172, 'none', true)]   /* ids are 0.5-degree blocks: floor(lat/0.5)*1000 + floor(lon/0.5) */, summary: { none: 1, moderate: 0, high: 0, extreme: 1 }, areas_scored: 2, scope: 'all', note: '',
-      outcome: { areas_with_fire: 2, in_high_or_extreme: 1, areas_rated_high_or_extreme: 1, of_those_with_fire: 1 }, fire_cells: [[20.25, 85.75, 1.0], [20.35, 85.75, 0.55], [20.25, 86.25, 0.3]] };
-    await page.route('**/api/area-forecast/archive/dates', route => route.fulfill(json({ dates: ['2025-03-18'], latest: '2025-03-18', mode: 'replay', scenes: [{ id: 's1', date: '2025-03-18', state: 'OD', label: 'Odisha · 18 Mar 2025', rated: 1, fire: 2, hit: 1, missed: 1, false_alarms: 0 }, { id: 's2', date: '2025-03-18', state: 'AS', label: 'Assam · 18 Mar 2025', rated: 0, fire: 0, hit: 0, missed: 0, false_alarms: 0 }] })));
-    await page.route('**/api/area-forecast/archive/2025-03-18', route => route.fulfill(json(day)));
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: 'Demo (archive)' }).click();
-    const map = page.getByTestId('map');
-    await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await expect(map).toHaveAttribute('data-points', '3');
-    await page.getByLabel('State').selectOption('');                           // the state filter on its own: all states of the day
-    await expect(page.getByLabel('Scene')).toHaveValue('');
-    await page.getByLabel('State').selectOption('OD');                         // back to a state that is a scene: the scene is selected again
-    await expect(page.getByLabel('Scene')).toHaveValue('s1');
-    await page.getByLabel('Scene').selectOption('s2');                         // Assam: no area of the fixture is in it, so nothing is drawn
-    await expect(map).toHaveAttribute('data-points', '0');
-    await page.getByLabel('Scene').selectOption('');                           // the whole country again
-    await expect(map).toHaveAttribute('data-points', '3');
+  test('phone: the Map is on the tab bar, the events sheet peeks and opens, and the key is visible', async ({ page }) => {
+    await setup(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/ops/map');
+    await expect(page.getByRole('navigation').getByRole('link', { name: /Map/ }).first()).toBeVisible();
+    const handle = insp(page).locator('.handle'); await expect(handle).toHaveAttribute('aria-expanded', 'false');
+    await handle.click(); await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('map-key')).toBeVisible();
   });
 
-  test('active fires and India alerts are listed, filtered, and open a card with satellite dates', async ({ page }) => {
-    const iso = new Date(now - 3_600_000).toISOString();
-    await page.route('**/api/fires?**', route => route.fulfill(json({ generated_at: iso, window_h: 96, counts: {}, items: [{ id: 'abcdef0123', lat: 21.2, lon: 81.6, bbox: [81.6, 21.2, 81.61, 21.21], first_seen: iso, last_seen: iso, age_h: 1, n_det: 4, n_passes: 2, area_km2: 1.2, frp_sum: 10, status: 'growing', kind: 'likely', grew_toward: null, grew_deg: null, passes: [], places: [], nearest: { name: 'Testpur', kind: 'village', lat: 21.2, lon: 81.6, km: 1, bearing: 'N', on_side: false }, multi: true, tasked: false, attention: 5 }] })));
-    await page.route('**/api/ops/events/news', route => route.fulfill(json({ partial: false, items: [{ id: 'DR1', type: 'drought', title: 'Drought in India', level: 'Orange', started: '2026-06-21', updated: iso, lat: 17.4, lon: 76.7, url: 'https://www.gdacs.org/report.aspx?eventid=1' }] })));
-    await page.route('**/api/ops/events/scenes**', route => route.fulfill(json({ items: [{ date: '2026-12-11', cloud: 90 }, { date: '2026-12-08', cloud: 6 }] })));
-    await page.route('https://gibs.earthdata.nasa.gov/**', route => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="416"/>' }));
-    await page.goto('/ops/map');
-    const rail = page.getByRole('complementary', { name: 'Events' });
-    await rail.getByRole('button', { name: 'News', exact: true }).click();
-    await expect(rail.getByRole('listitem')).toHaveCount(1);
-    await rail.getByRole('button', { name: /Drought in India/ }).click();
-    await expect(rail.getByRole('link', { name: 'Source: GDACS report' })).toBeVisible();
-    await expect(rail.getByRole('button', { name: /12-08/ })).toHaveAttribute('aria-pressed', 'true');   // the newest mostly clear day, not the cloudy newest
-    await expect(rail.getByRole('img', { name: /2026-12-08/ })).toBeVisible();
-    expect((await new AxeBuilder({ page }).include('[data-testid="selected"]').analyze()).violations).toEqual([]);
-    await rail.getByRole('button', { name: 'Back to events' }).click();
-    // scrolling over a title chip zooms the map, not the page
-    const chip = page.locator('[data-map-chip]').first();
-    await expect(chip).toBeVisible();
-    const zoom = () => page.evaluate(() => (window as any).__twMap.getZoom() as number);
-    await page.evaluate(() => (window as any).__twMap.stop());
-    const before = await zoom();
-    await chip.hover();
-    await page.mouse.wheel(0, 600);
-    await expect.poll(zoom).toBeLessThan(before - 0.2);
-    await rail.getByRole('button', { name: 'Fires', exact: true }).click();
-    await rail.getByRole('button', { name: /Fire near Testpur/ }).click();
-    await expect(rail.getByRole('link', { name: 'Open the fire' })).toBeVisible();
-  });
-
-  test('the satellite chip says what is true: layer off in the Field view, not "not connected"', async ({ page }) => {
-    await page.goto('/ops/map');
-    await expect(page.getByText(/Satellite · 10 min/)).toBeVisible();
-    await page.getByRole('button', { name: 'Field', exact: true }).click();
-    await expect(page.getByText('Satellite · layer off')).toBeVisible();
-    await expect(page.getByText(/not connected/)).toHaveCount(0);
-  });
-
-  test('shows only what belongs: closed incidents and old ones stay off, the window widens on request', async ({ page }) => {
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: '24 h' }).click();                 // the default window is Today (since midnight); these fixtures are dated by hours ago
-    const map = page.getByTestId('map');
-    await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await expect(map).toHaveAttribute('data-points', '3');            // verified #21, report #22, one satellite signal; not closed #23, not the 30-hour-old #24
-    await page.getByRole('button', { name: '72 h' }).click();
-    await expect(map).toHaveAttribute('data-points', '4');
-    await page.getByRole('button', { name: '6 h' }).click();
-    await expect(map).toHaveAttribute('data-points', '3');
-  });
-
-  test('manual map position stays fixed when changing the time range', async ({ page }) => {
-    await page.goto('/ops/map');
-    const map = page.getByTestId('map');
-    await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await page.evaluate(() => (window as any).__twMap.jumpTo({ center: [86.2, 21.1], zoom: 8 }));
-    await page.getByRole('button', { name: '72 h' }).click();
-    await expect(map).toHaveAttribute('data-points', '4');
-    const center = await page.evaluate(() => { const c = (window as any).__twMap.getCenter(); return [c.lng, c.lat]; });
-    expect(center[0]).toBeCloseTo(86.2, 3);
-    expect(center[1]).toBeCloseTo(21.1, 3);
-  });
-
-  test('the legend explains every symbol in words and shapes; wind and source freshness are stated', async ({ page }) => {
-    await page.goto('/ops/map');
-    await page.locator('aside[aria-label="Events"] details > summary').click();
-    const legend = page.getByTestId('legend');
-    for (const word of ['Satellite signal', 'Report, not checked', 'Verified', 'Responding', 'Contained']) await expect(legend.getByText(word, { exact: true })).toBeVisible();
-    await expect(legend.getByText('Heat seen from space. No person has checked it.')).toBeVisible();
-    await expect(page.getByText('Wind 4.5 m/s from 225°')).toBeVisible();
-    await expect(page.getByText(/Satellite · 10 min/)).toBeVisible();
-    await expect(page.getByText(/Weather · 2 min/)).toBeVisible();
-  });
-
-  test('the same items are listed for people who cannot use a map; choosing one opens its panel and link', async ({ page }) => {
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: '24 h' }).click();                 // the default window is Today (since midnight); these fixtures are dated by hours ago
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    const list = page.getByTestId('map-list');
-    await expect(list.locator('ul > li > button')).toHaveCount(3);
-    await list.getByRole('button', { name: /#21/ }).click();
-    const panel = page.getByTestId('selected');
-    await expect(panel.getByText('Smoke over the ridge')).toBeVisible();
-    await expect(panel.getByText('20.3000, 85.8000')).toBeVisible();
-    await expect(panel.locator('a[href="/ops/incidents/21"]')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to events' }).click();
-    await expect(page.getByText('Events on map')).toBeVisible();
-  });
-
-  test('a satellite signal is described as unconfirmed', async ({ page }) => {
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: '24 h' }).click();
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    const signal = page.getByTestId('map-list').getByRole('button', { name: /Satellite signal/ });
-    await expect(signal).toBeVisible();
-    await signal.click();
-    await expect(page.getByTestId('selected').getByText('It is not a confirmed fire until staff check it.')).toBeVisible();
-  });
-
-  test('station records open a unified detail with their available location metadata', async ({ page }) => {
-    const station = { id: 7, node_id: 71, name: 'South ridge lookout', latitude: 20.4, longitude: 85.7, state: 'OD', expected_interval_s: 60, notes: '', status: 'online', age_s: 20, last_heard: new Date(now - 20_000).toISOString(), temp_c: 25, humidity_pct: 40, pm25: 5, pm10: 8, battery_mv: 3800, rssi: -70, snr: 8, hops: 1, pm25_normal: 8, pm25_vs_normal: -3, last_sound: null, heard: null, smoke: 'normal', statement: { key: 'normal', params: {}, tone: 'ok' } };
-    await page.route('**/api/stations', route => route.fulfill(json({ label: 'stations', items: [station] })));
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    const list = page.getByTestId('map-list');
-    await list.getByRole('button', { name: /South ridge lookout/ }).click();
-    const panel = page.getByTestId('selected');
-    await expect(panel.getByText('20.4000, 85.7000')).toBeVisible();
-    await expect(panel.getByRole('link', { name: 'Open the station' })).toHaveAttribute('href', '/ops/stations/7');
-  });
-
-  test('mobile map opens the Events sheet and keeps the list alternative usable', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/ops/map');
-    await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await page.getByRole('button', { name: '24 h' }).click();
-    await page.getByRole('button', { name: /^Events ·/ }).click();
-    await expect(page.locator('aside[aria-label="Events"]')).toBeVisible();
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    await expect(page.getByTestId('map-list').locator('ul > li > button').first()).toBeVisible();
-    await page.getByTestId('map-list').getByRole('button', { name: /#21/ }).click();
-    await expect(page.getByTestId('selected').getByText('Smoke over the ridge')).toBeVisible();
-  });
-
-  test('records show loading and empty states when the loaded map results are empty', async ({ page }) => {
-    await page.route('**/api/incidents', route => route.fulfill(json([])));
-    await page.route('**/api/stations**', async route => { await new Promise(resolve => setTimeout(resolve, 2500)); await route.fulfill(json({ label: 'test', items: [] })); });
-    await page.route('**/api/hotspots**', route => route.fulfill(json({ items: [], freshness, label: 'x' })));
-    await page.goto('/ops/map');
-    await expect(page.getByText('Loading map records…')).toBeVisible();
-    await page.getByRole('button', { name: '24 h' }).click();
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    await expect(page.getByTestId('map-list').getByText('Loading map records…')).toBeVisible();
-    await expect(page.getByTestId('map-list').getByText('Nothing in this view. Try a wider time range or turn on a layer.')).toBeVisible();
-  });
-
-  test('when satellite data is unavailable the page says so and still shows incidents', async ({ page }) => {
-    await page.route('**/api/hotspots**', route => route.fulfill(json({ detail: 'off' }, 503)));
-    await page.goto('/ops/map');
-    await page.getByRole('button', { name: '24 h' }).click();                 // the default window is Today (since midnight); these fixtures are dated by hours ago
-    await expect(page.getByText('Satellite signals are not available right now.')).toBeVisible();
-    await expect(page.getByTestId('map')).toHaveAttribute('data-points', '2', { timeout: 20000 });
-  });
-
-  test('map tiles use only the configured satellite basemap provider', async ({ page }) => {
-    const foreign = new Set<string>();
-    page.on('request', request => { const url = new URL(request.url()); if (!['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol.startsWith('http')) foreign.add(url.hostname); });
-    await page.goto('/ops/map');
-    await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-    await page.waitForTimeout(1500);
-    const configuredHost = await page.evaluate(() => {
-      const tiles = (window as any).__twMap.getStyle().sources.satellite?.tiles;   // absent when no VITE_SATELLITE_* is set: the self-hosted basemap is used
-      return tiles ? new URL(tiles[0].replace(/\{[^}]+\}/g, '0')).hostname : null;
-    });
-    expect([...foreign]).toEqual(configuredHost ? [configuredHost] : []);
-  });
-
-  for (const scheme of ['light', 'dark'] as const) {
-    test(`no serious accessibility violations (${scheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/ops/map'); await expect(page.getByTestId('map')).toHaveAttribute('data-ready', 'true', { timeout: 20000 });
-      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).exclude('.maplibregl-canvas-container').analyze();
-      expect(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${v.id}: ${v.nodes[0]?.html.slice(0, 100)}`)).toEqual([]);
+  for (const mode of ['day', 'night', 'sun'] as Mode[]) for (const vp of [[1440, 900], [390, 844]]) {
+    test(`axe: no serious violations (${mode}, ${vp[0]}px, list and fire reading)`, async ({ page }) => {
+      await inMode(page, mode); await setup(page); await page.setViewportSize({ width: vp[0], height: vp[1] });
+      for (const url of ['/ops/map', '/ops/map?event=fabc0123456']) {
+        await page.goto(url); await expect(insp(page).locator('.ttl')).toBeVisible();
+        const r = await new AxeBuilder({ page }).disableRules(['region']).analyze();
+        expect(r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${v.id}: ${v.nodes[0]?.html.slice(0, 90)}`), url).toEqual([]);
+      }
     });
   }
 });
+
+test.describe('Every map screen shows a legend (the new maps have no legend-free screen)', () => {
+  test('Ops Map, Fires, Fires detections, Around me, Forecast and Spread outlook each show the map key, on desk and phone', async ({ page }) => {
+    await setup(page);
+    await page.route('**/api/ranger/assignments', r => r.fulfill(json({ items: [] })));
+    await page.route('**/api/area-forecast/dates', r => r.fulfill(json({ dates: [], latest: null, mode: 'live' })));
+    await page.route('**/api/area-forecast/**', r => r.fulfill(json({ detail: 'none' }, 404)));
+    // the Spread outlook draws its key once a run has loaded (the shipped replay run, as outlook.spec.ts serves it)
+    const RUN = '../backend/app/fire_spread_data/replay-outlook-20250304T1941'; const rf = (n: string) => JSON.parse(readFileSync(`${RUN}/${n}`, 'utf8'));
+    await page.route('**/api/fire-spread/**', r => { const p = r.request().url().split('/api/fire-spread/')[1].split('/'); if (p.join('/') === 'runs/latest') return r.fulfill(json({ ...rf('events.json'), skill: rf('skill.json') })); const [, ev, a, b] = p;
+      try { return r.fulfill(json(a === 'layer' ? rf(`${ev}_${b}_${p[4]}h.geojson`) : a === 'pixels' ? rf(`${ev}_pixels.geojson`) : a === 'burned' ? rf(`${ev}_burned_${b}h.geojson`) : rf(`${ev}_${a}h.geojson`))); } catch { return r.fulfill(json({ type: 'FeatureCollection', features: [] })); } });
+    for (const vp of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width: vp[0], height: vp[1] });
+      for (const url of ['/ops/map', '/ops/fires', '/ops/fires?show=detections', '/ops/forecast', '/ops/outlook']) {
+        await page.goto(url);
+        const key = page.getByTestId('map-key');
+        await expect(key, `${url} at ${vp[0]}`).toBeVisible({ timeout: 20000 });
+        await expect(key.locator('> button'), url).toBeVisible();
+      }
+    }
+    // Around me is the range officer's screen: sign in as one for the last part.
+    await page.addInitScript(() => localStorage.setItem('resq_user', JSON.stringify({ id: 8, name: 'Ranger', email: 'r@example.test', role: 'range_officer' })));
+    for (const vp of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width: vp[0], height: vp[1] }); await page.goto('/field/tasks');
+      await expect(page.getByTestId('map-key'), `/field/tasks at ${vp[0]}`).toBeVisible({ timeout: 20000 });
+    }
+  });
+});
+
+// Replaces the removed pixel snapshots: no image is compared, only that the canvas was drawn (not one flat colour) in every light mode. Kind: browser integration (software WebGL).
+for (const mode of ['day', 'night', 'sun'] as Mode[]) {
+  test(`the 2D map canvas is drawn, not blank (${mode})`, async ({ page }) => {
+    await inMode(page, mode);
+    await setup(page); await page.goto('/ops/map');
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
+    await page.waitForFunction(() => { const m = (window as unknown as { __twMap?: { loaded(): boolean } }).__twMap; return !!m && m.loaded(); }, null, { timeout: 20_000 });
+    // Read inside a render event: the drawing buffer is only valid there (preserveDrawingBuffer stays off in the product).
+    const colours = await page.evaluate(() => new Promise<number>(resolve => {
+      const m = (window as unknown as { __twMap: { once(e: string, f: () => void): void; triggerRepaint(): void; getCanvas(): HTMLCanvasElement } }).__twMap;
+      m.once('render', () => {
+        const c = m.getCanvas(), t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
+        const x = t.getContext('2d')!; x.drawImage(c, 0, 0);
+        const seen = new Set<string>();
+        for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) seen.add(Array.from(x.getImageData(Math.floor(c.width * i / 12), Math.floor(c.height * j / 12), 1, 1).data).map(v => v >> 3).join(','));
+        resolve(seen.size);
+      });
+      m.triggerRepaint();
+    }));
+    expect(colours).toBeGreaterThan(3);
+  });
+}

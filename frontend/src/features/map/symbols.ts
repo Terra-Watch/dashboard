@@ -1,5 +1,5 @@
 import type { SymbolKind } from './geojson';
-import type { MapColors } from './colors';
+import type { MapColors } from './mapTokens';
 
 const SIZE = 28;
 
@@ -24,6 +24,15 @@ export function drawSymbol(kind: SymbolKind, colors: MapColors, pixelRatio = 2):
     case 'signal_source': { // small grey square: a known heat source or a detection outside forest
       const draw = () => path(() => ctx.rect(c - 4, c - 4, 8, 8));
       halo(draw); draw(); ctx.fillStyle = colors.muted; ctx.fill(); break;
+    }
+    case 'det_likely': { // the concept's likely detection: the dashed blue diamond with a solid centre square; still not confirmed by a person
+      const draw = () => path(() => { ctx.moveTo(c, 4); ctx.lineTo(SIZE - 4, c); ctx.lineTo(c, SIZE - 4); ctx.lineTo(4, c); ctx.closePath(); });
+      halo(draw); draw(); ctx.fillStyle = colors.surface; ctx.fill(); ctx.setLineDash([3, 2]); ctx.lineWidth = 2.5; ctx.strokeStyle = colors.unconfirmed; ctx.stroke();
+      ctx.setLineDash([]); path(() => ctx.rect(c - 3, c - 3, 6, 6)); ctx.fillStyle = colors.unconfirmed; ctx.fill(); break;
+    }
+    case 'det_small': { // known heat source or outside forest: small, dotted, still drawn (decision O2)
+      const draw = () => path(() => { ctx.moveTo(c, 8); ctx.lineTo(SIZE - 8, c); ctx.lineTo(c, SIZE - 8); ctx.lineTo(8, c); ctx.closePath(); });
+      halo(draw); draw(); ctx.fillStyle = colors.surface; ctx.fill(); ctx.setLineDash([1.5, 2]); ctx.lineWidth = 2; ctx.strokeStyle = colors.unconfirmed; ctx.stroke(); break;
     }
     case 'report': { // violet hollow circle: a person says so, not yet checked
       const draw = () => path(() => ctx.arc(c, c, 8, 0, Math.PI * 2));

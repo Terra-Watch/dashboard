@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hermetic } from './helpers';
 
 // A 1x1 PNG, so the photo really loads in the browser.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -7,6 +8,7 @@ const incident = { id: 17, source: 'citizen', size: 'small', notes: 'Smoke near 
 const image = (over: object = {}) => ({ id: 5, original_filename: 'ridge.png', assessment_status: 'UNAVAILABLE', assessment: { error_code: 'MODEL_INFERENCE_DISABLED' }, authenticity_status: null, human_review_status: 'NOT_REVIEWED', human_review_note: null, human_reviewed_by: null, human_reviewed_at: null, ...over });
 
 async function setup(page: Page, opts: { imageStatus?: number; image?: object } = {}) {
+  await hermetic(page);
   await page.addInitScript(() => {
     localStorage.setItem('resq_token', 'control-room-browser-token');
     localStorage.setItem('resq_user', JSON.stringify({ id: 12, name: 'Control fixture', email: 'control@example.test', role: 'control_room_operator' }));

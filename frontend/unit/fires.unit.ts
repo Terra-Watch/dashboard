@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fireName, firePolygons, happenedWords, nearestWords, statusLine, warnText, type Fire } from '../src/features/fires/model.ts';
+import { confirmedByPerson, fireAxis, fireName, firePolygons, fireSub, happenedWords, nearestWords, statusLine, warnText, type Fire } from '../src/features/fires/model.ts';
 import { compareWords, overallWords } from '../src/features/firespread/model.ts';
 import { km } from '../src/features/fires/geo.ts';
 
@@ -18,9 +18,17 @@ test('status line and warning text', () => {
   assert.equal(statusLine({ active: 9, growing: 3, near_village: 2, no_task: 5, single: 40 }, t), 'Active now 9 · growing 3 · within 2 km of a village 2 · no check yet 5');
   const w = warnText(fire(), t); assert.match(w, /near Pathara: growing/); assert.match(w, /Places near it: Pathara/); assert.match(w, /south-east/);
 });
-test('map pieces: the newest look is drawn amber, earlier ones red, and replaying stops at the chosen look', () => {
+test('map pieces: every look is dashed blue (not confirmed), the newest is filled darker, and replaying stops at the chosen look', () => {
   const fp = [{ t: 'a', rings: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }, { t: 'b', rings: [[[2, 2], [3, 2], [3, 3], [2, 2]]] }, { t: 'c', rings: [[[4, 4], [5, 4], [5, 5], [4, 4]]] }] as never;
-  assert.deepEqual(firePolygons(fp, 2).map(p => p.tone), ['fire', 'fire', 'grew']); assert.deepEqual(firePolygons(fp, 1).map(p => p.tone), ['fire', 'grew']); assert.deepEqual(firePolygons(fp, 0).map(p => p.tone), ['fire']);
+  assert.deepEqual(firePolygons(fp, 2).map(p => p.tone), ['foot', 'foot', 'footnew']); assert.deepEqual(firePolygons(fp, 1).map(p => p.tone), ['foot', 'footnew']); assert.deepEqual(firePolygons(fp, 0).map(p => p.tone), ['foot']);
+});
+test('a fire says "not confirmed" until a person has marked it', () => {
+  assert.equal(confirmedByPerson(fire()), false); assert.equal(confirmedByPerson(fire({ mark: { status: 'burning', at: 'x' } })), true); assert.equal(confirmedByPerson(fire({ mark: { status: 'out', at: 'x' } })), false);
+  assert.equal(fireSub(fire(), t), 'growing · 9 detections · not confirmed'); assert.equal(fireSub(fire({ mark: { status: 'burning', at: 'x' } }), t), 'growing · 9 detections');
+});
+test('the ground section runs along the long side of the fire, with ground each side', () => {
+  const [a, b] = fireAxis([80, 22, 80.2, 22.01]); assert.equal(a[1], b[1]); assert.ok(a[0] < 80 && b[0] > 80.2);   // wide: west to east
+  const [c, d] = fireAxis([80, 22, 80.01, 22.2]); assert.equal(c[0], d[0]); assert.ok(c[1] < 22 && d[1] > 22.2);   // tall: south to north
 });
 test('distance', () => { assert.ok(Math.abs(km(20, 80, 20.1, 80) - 11.13) < 0.05); });
 

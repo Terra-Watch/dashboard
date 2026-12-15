@@ -1,534 +1,593 @@
 {
-  "light": {
-    "wi-land": {
-      "$type": "color",
-      "$value": "#12161b"
-    },
-    "wi-earth": {
-      "$type": "color",
-      "$value": "#171c22"
-    },
-    "wi-forest": {
-      "$type": "color",
-      "$value": "#1b2a1e"
-    },
-    "wi-water": {
-      "$type": "color",
-      "$value": "#245a80"
-    },
-    "wi-water-line": {
-      "$type": "color",
-      "$value": "#7cc4f0"
-    },
-    "wi-road": {
-      "$type": "color",
-      "$value": "#7d8896"
-    },
-    "wi-road-major": {
-      "$type": "color",
-      "$value": "#c4ccd6"
-    },
-    "wi-boundary": {
-      "$type": "color",
-      "$value": "#9aa7b6"
-    },
-    "wi-label": {
-      "$type": "color",
-      "$value": "#f4f1ea"
-    },
-    "wi-halo": {
-      "$type": "color",
-      "$value": "#0b0e11"
-    },
-    "wi-fire-1": {
-      "$type": "color",
-      "$value": "#fff23a"
-    },
-    "wi-fire-2": {
-      "$type": "color",
-      "$value": "#ffb81c"
-    },
-    "wi-fire-3": {
-      "$type": "color",
-      "$value": "#ff7a12"
-    },
-    "wi-fire-4": {
-      "$type": "color",
-      "$value": "#e0360f"
-    },
-    "wi-fire-5": {
-      "$type": "color",
-      "$value": "#b3121c"
-    },
-    "wi-front": {
-      "$type": "color",
-      "$value": "#fff8c2"
-    },
-    "wi-contour": {
-      "$type": "color",
-      "$value": "#2a0a05"
-    },
-    "wi-ignition": {
-      "$type": "color",
-      "$value": "#3df5ff"
-    },
-    "wi-case-a": {
-      "$type": "color",
-      "$value": "#56b4e9"
-    },
-    "wi-case-b": {
-      "$type": "color",
-      "$value": "#ff79c6"
-    },
-    "wi-case-c": {
-      "$type": "color",
-      "$value": "#b6f03c"
-    },
-    "wi-tint-tree": {
-      "$type": "color",
-      "$value": "#2f7d43"
-    },
-    "wi-tint-grass": {
-      "$type": "color",
-      "$value": "#b5b84a"
-    },
-    "wi-tint-crop": {
-      "$type": "color",
-      "$value": "#c99a3a"
-    },
-    "wi-tint-built": {
-      "$type": "color",
-      "$value": "#b8b8c8"
-    },
-    "wi-tint-water": {
-      "$type": "color",
-      "$value": "#3a86c8"
-    },
-    "wi-tint-bare": {
-      "$type": "color",
-      "$value": "#a08a6c"
-    },
-    "wi-shade-light": {
-      "$type": "color",
-      "$value": "#ffffff"
-    },
-    "wi-shade-dark": {
-      "$type": "color",
-      "$value": "#000000"
-    },
-    "bg": {
-      "$type": "color",
-      "$value": "#f5f2eb"
-    },
-    "surface": {
-      "$type": "color",
-      "$value": "#fffdf9"
-    },
-    "surface-2": {
-      "$type": "color",
-      "$value": "#ece7dc"
-    },
-    "line": {
-      "$type": "color",
-      "$value": "#d8d0c0"
-    },
-    "line-control": {
-      "$type": "color",
-      "$value": "#7a6f5e"
-    },
-    "text": {
-      "$type": "color",
-      "$value": "#1f1b16"
-    },
-    "text-muted": {
-      "$type": "color",
-      "$value": "#5a5247"
-    },
-    "action": {
-      "$type": "color",
-      "$value": "#1f1b16"
-    },
-    "action-strong": {
-      "$type": "color",
-      "$value": "#000000"
-    },
-    "on-action": {
-      "$type": "color",
-      "$value": "#fffdf9"
-    },
-    "action-tint": {
-      "$type": "color",
-      "$value": "#e4ddcd"
-    },
-    "danger": {
-      "$type": "color",
-      "$value": "#b3261e"
-    },
-    "danger-tint": {
-      "$type": "color",
-      "$value": "#fbe7e3"
-    },
-    "warn": {
-      "$type": "color",
-      "$value": "#6f5a00"
-    },
-    "warn-tint": {
-      "$type": "color",
-      "$value": "#f9eccb"
-    },
-    "ok": {
-      "$type": "color",
-      "$value": "#2d6a3e"
-    },
-    "ok-tint": {
-      "$type": "color",
-      "$value": "#e2efe2"
-    },
-    "unconfirmed": {
-      "$type": "color",
-      "$value": "#3f4aa0"
-    },
-    "unconfirmed-tint": {
-      "$type": "color",
-      "$value": "#e8e9f6"
-    },
-    "ember": {
-      "$type": "color",
-      "$value": "#c2410c"
-    },
-    "focus": {
-      "$type": "color",
-      "$value": "#2a45d1"
-    },
-    "outlook-1": {
-      "$type": "color",
-      "$value": "#ffffb2"
-    },
-    "outlook-2": {
-      "$type": "color",
-      "$value": "#fecc5c"
-    },
-    "outlook-3": {
-      "$type": "color",
-      "$value": "#fd8d3c"
-    },
-    "outlook-4": {
-      "$type": "color",
-      "$value": "#f03b20"
-    },
-    "outlook-5": {
-      "$type": "color",
-      "$value": "#bd0026"
-    },
-    "prob-1": {
-      "$type": "color",
-      "$value": "#eff3ff"
-    },
-    "prob-2": {
-      "$type": "color",
-      "$value": "#bdd7e7"
-    },
-    "prob-3": {
-      "$type": "color",
-      "$value": "#6baed6"
-    },
-    "prob-4": {
-      "$type": "color",
-      "$value": "#2171b5"
-    },
-    "map-land": {
-      "$type": "color",
-      "$value": "#ece8de"
-    },
-    "map-forest": {
-      "$type": "color",
-      "$value": "#dfe6d3"
-    },
-    "map-water": {
-      "$type": "color",
-      "$value": "#d3e0e6"
-    },
-    "map-road": {
-      "$type": "color",
-      "$value": "#cfc7b6"
-    },
-    "map-road-major": {
-      "$type": "color",
-      "$value": "#aaa08c"
-    },
-    "map-boundary": {
-      "$type": "color",
-      "$value": "#8d8370"
-    },
-    "map-label": {
-      "$type": "color",
-      "$value": "#463f35"
+  "day": {
+    "chrome": {
+      "bar": {
+        "$type": "color",
+        "$value": "#f2f2f0"
+      },
+      "panel": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "raise": {
+        "$type": "color",
+        "$value": "#efefed"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "#dcdcd8"
+      },
+      "line2": {
+        "$type": "color",
+        "$value": "#9b9c98"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "#141516"
+      },
+      "ink2": {
+        "$type": "color",
+        "$value": "#45474b"
+      },
+      "ink3": {
+        "$type": "color",
+        "$value": "#5f6266"
+      },
+      "sel": {
+        "$type": "color",
+        "$value": "#141516"
+      },
+      "sel-ink": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "shadow": {
+        "$type": "color",
+        "$value": "rgba(0,0,0,.14)"
+      }
+    },
+    "map": {
+      "bg": {
+        "$type": "color",
+        "$value": "#e9e6cf"
+      },
+      "sky": {
+        "$type": "color",
+        "$value": "#cfe0ee"
+      },
+      "water": {
+        "$type": "color",
+        "$value": "#8ec8ee"
+      },
+      "waterLine": {
+        "$type": "color",
+        "$value": "#2a84d0"
+      },
+      "forestEdge": {
+        "$type": "color",
+        "$value": "#2c6626"
+      },
+      "road": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "roadCasing": {
+        "$type": "color",
+        "$value": "#5b4632"
+      },
+      "town": {
+        "$type": "color",
+        "$value": "#1c1b18"
+      },
+      "halo": {
+        "$type": "color",
+        "$value": "rgba(255,252,236,.92)"
+      },
+      "mInk": {
+        "$type": "color",
+        "$value": "#1c1b18"
+      },
+      "mPaper": {
+        "$type": "color",
+        "$value": "#fffdf2"
+      },
+      "unconf": {
+        "$type": "color",
+        "$value": "#2550d0"
+      },
+      "contour": {
+        "$type": "color",
+        "$value": "#a35f2a"
+      },
+      "tree": {
+        "$type": "color",
+        "$value": "#2f6e28"
+      },
+      "relief": [
+        [
+          0,
+          "#d0e4b4"
+        ],
+        [
+          150,
+          "#dbe8bf"
+        ],
+        [
+          300,
+          "#e7e9d0"
+        ],
+        [
+          500,
+          "#e8dec2"
+        ],
+        [
+          700,
+          "#dfcaa6"
+        ],
+        [
+          900,
+          "#d2b294"
+        ],
+        [
+          1200,
+          "#c39f8a"
+        ]
+      ],
+      "reliefOpacity": 0.92,
+      "hillshade": [
+        "#33465a",
+        "#fffbe6",
+        "#6b6658",
+        0.5
+      ],
+      "farm": [
+        "#f0e9c6",
+        0.5
+      ],
+      "grass": [
+        "#d2e2a4",
+        0.5
+      ],
+      "wood": [
+        "#8cc06d",
+        0.62
+      ],
+      "urban": [
+        "#e2cfc7",
+        0.85
+      ],
+      "forestLand": [
+        "#4f9444",
+        0.5
+      ]
+    },
+    "levels": {
+      "moderate": [
+        "#f2c12e",
+        "#5c4200",
+        0.38,
+        0.75
+      ],
+      "high": [
+        "#ec6f12",
+        "#4a1a00",
+        0.42,
+        0.8
+      ],
+      "extreme": [
+        "#b5102a",
+        "#33000b",
+        0.48,
+        0.85
+      ]
+    },
+    "bands": {
+      "band3": [
+        "#b5102a",
+        "#2a0008"
+      ],
+      "band2": [
+        "#ec6f12",
+        "#3f1600"
+      ],
+      "band1": [
+        "#f2c12e",
+        "#4d3800"
+      ]
     }
   },
-  "dark": {
-    "wi-land": {
-      "$type": "color",
-      "$value": "#12161b"
-    },
-    "wi-earth": {
-      "$type": "color",
-      "$value": "#171c22"
-    },
-    "wi-forest": {
-      "$type": "color",
-      "$value": "#1b2a1e"
-    },
-    "wi-water": {
-      "$type": "color",
-      "$value": "#245a80"
-    },
-    "wi-water-line": {
-      "$type": "color",
-      "$value": "#7cc4f0"
-    },
-    "wi-road": {
-      "$type": "color",
-      "$value": "#7d8896"
-    },
-    "wi-road-major": {
-      "$type": "color",
-      "$value": "#c4ccd6"
-    },
-    "wi-boundary": {
-      "$type": "color",
-      "$value": "#9aa7b6"
-    },
-    "wi-label": {
-      "$type": "color",
-      "$value": "#f4f1ea"
-    },
-    "wi-halo": {
-      "$type": "color",
-      "$value": "#0b0e11"
-    },
-    "wi-fire-1": {
-      "$type": "color",
-      "$value": "#fff23a"
-    },
-    "wi-fire-2": {
-      "$type": "color",
-      "$value": "#ffb81c"
-    },
-    "wi-fire-3": {
-      "$type": "color",
-      "$value": "#ff7a12"
-    },
-    "wi-fire-4": {
-      "$type": "color",
-      "$value": "#e0360f"
-    },
-    "wi-fire-5": {
-      "$type": "color",
-      "$value": "#b3121c"
-    },
-    "wi-front": {
-      "$type": "color",
-      "$value": "#fff8c2"
-    },
-    "wi-contour": {
-      "$type": "color",
-      "$value": "#2a0a05"
-    },
-    "wi-ignition": {
-      "$type": "color",
-      "$value": "#3df5ff"
-    },
-    "wi-case-a": {
-      "$type": "color",
-      "$value": "#56b4e9"
-    },
-    "wi-case-b": {
-      "$type": "color",
-      "$value": "#ff79c6"
-    },
-    "wi-case-c": {
-      "$type": "color",
-      "$value": "#b6f03c"
-    },
-    "wi-tint-tree": {
-      "$type": "color",
-      "$value": "#2f7d43"
-    },
-    "wi-tint-grass": {
-      "$type": "color",
-      "$value": "#b5b84a"
-    },
-    "wi-tint-crop": {
-      "$type": "color",
-      "$value": "#c99a3a"
-    },
-    "wi-tint-built": {
-      "$type": "color",
-      "$value": "#b8b8c8"
-    },
-    "wi-tint-water": {
-      "$type": "color",
-      "$value": "#3a86c8"
-    },
-    "wi-tint-bare": {
-      "$type": "color",
-      "$value": "#a08a6c"
-    },
-    "wi-shade-light": {
-      "$type": "color",
-      "$value": "#ffffff"
-    },
-    "wi-shade-dark": {
-      "$type": "color",
-      "$value": "#000000"
-    },
-    "bg": {
-      "$type": "color",
-      "$value": "#151310"
-    },
-    "surface": {
-      "$type": "color",
-      "$value": "#1e1b17"
-    },
-    "surface-2": {
-      "$type": "color",
-      "$value": "#27231e"
-    },
-    "line": {
-      "$type": "color",
-      "$value": "#3a342c"
-    },
-    "line-control": {
-      "$type": "color",
-      "$value": "#8a7f6e"
-    },
-    "text": {
-      "$type": "color",
-      "$value": "#f1ede4"
-    },
-    "text-muted": {
-      "$type": "color",
-      "$value": "#b5ab9b"
-    },
-    "action": {
-      "$type": "color",
-      "$value": "#f1ede4"
-    },
-    "action-strong": {
-      "$type": "color",
-      "$value": "#ffffff"
-    },
-    "on-action": {
-      "$type": "color",
-      "$value": "#1f1b16"
-    },
-    "action-tint": {
-      "$type": "color",
-      "$value": "#2f2a23"
-    },
-    "danger": {
-      "$type": "color",
-      "$value": "#f08070"
-    },
-    "danger-tint": {
-      "$type": "color",
-      "$value": "#3a1f1c"
-    },
-    "warn": {
-      "$type": "color",
-      "$value": "#e6b04a"
-    },
-    "warn-tint": {
-      "$type": "color",
-      "$value": "#3a2d0f"
-    },
-    "ok": {
-      "$type": "color",
-      "$value": "#7fc08a"
-    },
-    "ok-tint": {
-      "$type": "color",
-      "$value": "#1c3322"
-    },
-    "unconfirmed": {
-      "$type": "color",
-      "$value": "#a9b2ff"
-    },
-    "unconfirmed-tint": {
-      "$type": "color",
-      "$value": "#232748"
-    },
-    "ember": {
-      "$type": "color",
-      "$value": "#ff7a3d"
-    },
-    "focus": {
-      "$type": "color",
-      "$value": "#8fa4ff"
-    },
-    "outlook-1": {
-      "$type": "color",
-      "$value": "#ffffb2"
-    },
-    "outlook-2": {
-      "$type": "color",
-      "$value": "#fecc5c"
-    },
-    "outlook-3": {
-      "$type": "color",
-      "$value": "#fd8d3c"
-    },
-    "outlook-4": {
-      "$type": "color",
-      "$value": "#f03b20"
-    },
-    "outlook-5": {
-      "$type": "color",
-      "$value": "#bd0026"
-    },
-    "prob-1": {
-      "$type": "color",
-      "$value": "#eff3ff"
-    },
-    "prob-2": {
-      "$type": "color",
-      "$value": "#bdd7e7"
-    },
-    "prob-3": {
-      "$type": "color",
-      "$value": "#6baed6"
-    },
-    "prob-4": {
-      "$type": "color",
-      "$value": "#2171b5"
-    },
-    "map-land": {
-      "$type": "color",
-      "$value": "#25211c"
-    },
-    "map-forest": {
-      "$type": "color",
-      "$value": "#27301f"
-    },
-    "map-water": {
-      "$type": "color",
-      "$value": "#1f2c33"
-    },
-    "map-road": {
-      "$type": "color",
-      "$value": "#3d362d"
-    },
-    "map-road-major": {
-      "$type": "color",
-      "$value": "#5a5042"
-    },
-    "map-boundary": {
-      "$type": "color",
-      "$value": "#7a6f5e"
-    },
-    "map-label": {
-      "$type": "color",
-      "$value": "#cfc6b4"
+  "night": {
+    "chrome": {
+      "bar": {
+        "$type": "color",
+        "$value": "#101112"
+      },
+      "panel": {
+        "$type": "color",
+        "$value": "#17181a"
+      },
+      "raise": {
+        "$type": "color",
+        "$value": "#212224"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "#2e3033"
+      },
+      "line2": {
+        "$type": "color",
+        "$value": "#505257"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "#e4e4e1"
+      },
+      "ink2": {
+        "$type": "color",
+        "$value": "#aeb0b4"
+      },
+      "ink3": {
+        "$type": "color",
+        "$value": "#8e9095"
+      },
+      "sel": {
+        "$type": "color",
+        "$value": "#e4e4e1"
+      },
+      "sel-ink": {
+        "$type": "color",
+        "$value": "#17181a"
+      },
+      "shadow": {
+        "$type": "color",
+        "$value": "rgba(0,0,0,.6)"
+      }
+    },
+    "map": {
+      "bg": {
+        "$type": "color",
+        "$value": "#1e2722"
+      },
+      "sky": {
+        "$type": "color",
+        "$value": "#0c1420"
+      },
+      "water": {
+        "$type": "color",
+        "$value": "#1d527f"
+      },
+      "waterLine": {
+        "$type": "color",
+        "$value": "#4aa2ea"
+      },
+      "forestEdge": {
+        "$type": "color",
+        "$value": "#8fd08a"
+      },
+      "road": {
+        "$type": "color",
+        "$value": "#d9d3c4"
+      },
+      "roadCasing": {
+        "$type": "color",
+        "$value": "#080808"
+      },
+      "town": {
+        "$type": "color",
+        "$value": "#f0ece0"
+      },
+      "halo": {
+        "$type": "color",
+        "$value": "rgba(14,20,17,.92)"
+      },
+      "mInk": {
+        "$type": "color",
+        "$value": "#f0ece0"
+      },
+      "mPaper": {
+        "$type": "color",
+        "$value": "#141a16"
+      },
+      "unconf": {
+        "$type": "color",
+        "$value": "#7e9dff"
+      },
+      "contour": {
+        "$type": "color",
+        "$value": "#b88a55"
+      },
+      "tree": {
+        "$type": "color",
+        "$value": "#9ad08a"
+      },
+      "relief": [
+        [
+          0,
+          "#1d3324"
+        ],
+        [
+          150,
+          "#22392a"
+        ],
+        [
+          300,
+          "#2b3b2a"
+        ],
+        [
+          500,
+          "#38392b"
+        ],
+        [
+          700,
+          "#423a2d"
+        ],
+        [
+          900,
+          "#4a3d31"
+        ],
+        [
+          1200,
+          "#504237"
+        ]
+      ],
+      "reliefOpacity": 1,
+      "hillshade": [
+        "#020305",
+        "#7f93a6",
+        "#141a1c",
+        0.62
+      ],
+      "farm": [
+        "#3b3a22",
+        0.6
+      ],
+      "grass": [
+        "#2f4126",
+        0.6
+      ],
+      "wood": [
+        "#1f4d2b",
+        0.8
+      ],
+      "urban": [
+        "#3d3538",
+        0.85
+      ],
+      "forestLand": [
+        "#2f7a3d",
+        0.55
+      ]
+    },
+    "levels": {
+      "moderate": [
+        "#f2c12e",
+        "#5c4200",
+        0.38,
+        0.75
+      ],
+      "high": [
+        "#ec6f12",
+        "#4a1a00",
+        0.42,
+        0.8
+      ],
+      "extreme": [
+        "#e0364c",
+        "#33000b",
+        0.48,
+        0.85
+      ]
+    },
+    "bands": {
+      "band3": [
+        "#d42a40",
+        "#2a0008"
+      ],
+      "band2": [
+        "#ec6f12",
+        "#3f1600"
+      ],
+      "band1": [
+        "#f2c12e",
+        "#4d3800"
+      ]
+    }
+  },
+  "sun": {
+    "chrome": {
+      "bar": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "panel": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "raise": {
+        "$type": "color",
+        "$value": "#ececec"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "#7a7a7a"
+      },
+      "line2": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "ink2": {
+        "$type": "color",
+        "$value": "#1a1a1a"
+      },
+      "ink3": {
+        "$type": "color",
+        "$value": "#333333"
+      },
+      "sel": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "sel-ink": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "shadow": {
+        "$type": "color",
+        "$value": "rgba(0,0,0,.25)"
+      }
+    },
+    "map": {
+      "bg": {
+        "$type": "color",
+        "$value": "#f8f1d6"
+      },
+      "sky": {
+        "$type": "color",
+        "$value": "#bcd8f0"
+      },
+      "water": {
+        "$type": "color",
+        "$value": "#58adef"
+      },
+      "waterLine": {
+        "$type": "color",
+        "$value": "#0a5fc2"
+      },
+      "forestEdge": {
+        "$type": "color",
+        "$value": "#14480f"
+      },
+      "road": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "roadCasing": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "town": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "halo": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "mInk": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "mPaper": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "unconf": {
+        "$type": "color",
+        "$value": "#0f3cc4"
+      },
+      "contour": {
+        "$type": "color",
+        "$value": "#8a4515"
+      },
+      "tree": {
+        "$type": "color",
+        "$value": "#2f6e28"
+      },
+      "relief": [
+        [
+          0,
+          "#c7e5a0"
+        ],
+        [
+          150,
+          "#d9eca2"
+        ],
+        [
+          300,
+          "#efe9a0"
+        ],
+        [
+          500,
+          "#f1d58f"
+        ],
+        [
+          700,
+          "#e8bd7e"
+        ],
+        [
+          900,
+          "#d9a272"
+        ],
+        [
+          1200,
+          "#c78f6c"
+        ]
+      ],
+      "reliefOpacity": 1,
+      "hillshade": [
+        "#18222e",
+        "#ffffff",
+        "#555048",
+        0.8
+      ],
+      "farm": [
+        "#f6e795",
+        0.7
+      ],
+      "grass": [
+        "#c8e080",
+        0.65
+      ],
+      "wood": [
+        "#5fae45",
+        0.75
+      ],
+      "urban": [
+        "#dcc3b8",
+        0.9
+      ],
+      "forestLand": [
+        "#3b8f33",
+        0.6
+      ]
+    },
+    "levels": {
+      "moderate": [
+        "#f2c12e",
+        "#000000",
+        0.46,
+        1
+      ],
+      "high": [
+        "#ec6f12",
+        "#000000",
+        0.5,
+        1
+      ],
+      "extreme": [
+        "#b5102a",
+        "#000000",
+        0.56,
+        1
+      ]
+    },
+    "bands": {
+      "band3": [
+        "#b5102a",
+        "#2a0008"
+      ],
+      "band2": [
+        "#ec6f12",
+        "#3f1600"
+      ],
+      "band1": [
+        "#f2c12e",
+        "#4d3800"
+      ]
     }
   }
 }

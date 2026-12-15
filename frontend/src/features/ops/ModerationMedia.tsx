@@ -2,16 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../app/config';
 import { getAuthToken } from '../../lib/sessionAuth';
-import { presentCommunityAssessment, type CommunityImageAssessment, type CommunityTone } from '../../lib/assessmentPresentation';
+import { presentCommunityAssessment, type CommunityImageAssessment } from '../../lib/assessmentPresentation';
 
 export type ModerationImage = { id: number | string; url: string; width?: number | null; height?: number | null };
-
-const TONE_BOX: Record<CommunityTone, string> = {
-  concern: 'border-warn bg-warn-tint',
-  no_concern: 'border-control bg-canvas',
-  inconclusive: 'border-control bg-canvas',
-  unavailable: 'border-control bg-canvas',
-};
 
 type State = { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error' };
 
@@ -46,22 +39,23 @@ export function ModerationMedia({ image, assessment }: { image: ModerationImage;
   const { state, retry } = useProtectedImage(image.url);
   const p = presentCommunityAssessment(assessment, t);
   return (
-    <div className="mt-2 space-y-2" data-testid="moderation-media">
-      {state.status === 'loading' && <div className="h-40 animate-pulse rounded-rq bg-line/60" role="status" aria-label={t('ops.moderation.image_loading', 'Loading image')} />}
-      {state.status === 'ready' && <img src={state.url} alt={t('ops.moderation.image_alt', 'Image attached to this post')} className="max-h-72 w-full rounded-rq border border-control bg-canvas object-contain" />}
+    <div className="dbody" style={{ padding: 0 }} data-testid="moderation-media">
+      {state.status === 'loading' && <div className="skel" style={{ height: 160 }} role="status" aria-label={t('ops.moderation.image_loading', 'Loading image')} />}
+      {state.status === 'ready' && <img src={state.url} alt={t('ops.moderation.image_alt', 'Image attached to this post')} className="photoimg" />}
       {state.status === 'error' && (
-        <div role="alert" className="rounded-rq border border-control p-3 text-sm">
-          <p>{t('ops.moderation.image_failed', 'The image could not be loaded.')}</p>
-          <button type="button" onClick={retry} className="mt-2 min-h-11 rounded-rq border border-control px-3 font-semibold text-action">{t('citizen.retry', 'Try again')}</button>
-        </div>
+        <div role="alert" className="msg"><span className="mk" aria-hidden="true">!</span><div><p>{t('ops.moderation.image_failed', 'The image could not be loaded.')}</p>
+          <button type="button" onClick={retry} className="tbtn sm" style={{ marginTop: 6 }}>{t('citizen.retry', 'Try again')}</button></div></div>
       )}
-      <div className={`rounded-rq border-l-4 p-3 text-sm ${TONE_BOX[p.tone]}`} data-testid="community-assessment" data-tone={p.tone}>
-        <p className="font-semibold">{t('ops.moderation.media_check', 'Image check')}: <span data-testid="community-assessment-status">{p.headline}</span>{p.reason ? ` · ${p.reason}` : ''}</p>
-        {p.recommendation && <p className="mt-1">{p.recommendation}</p>}
-        {p.indications.length > 0 && <ul className="mt-1 space-y-0.5 text-ink-muted">{p.indications.map(line => <li key={line.key}>{line.label}: {line.value}</li>)}</ul>}
-        {p.qualityWarnings.length > 0 && <ul className="mt-1 list-disc pl-5 text-ink-muted">{p.qualityWarnings.map(text => <li key={text}>{text}</li>)}</ul>}
-        {p.limitations.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs text-ink-muted">{p.limitations.map(text => <li key={text}>{text}</li>)}</ul>}
-        <p className="mt-1 text-xs text-ink-muted" data-testid="community-advisory">{p.advisoryLine}</p>
+      <div className={`msg${p.tone === 'concern' ? ' warn' : ''}`} data-testid="community-assessment" data-tone={p.tone}>
+        <span className="mk" aria-hidden="true">{p.tone === 'concern' ? '!' : 'i'}</span>
+        <div>
+          <p style={{ fontWeight: 700 }}>{t('ops.moderation.media_check', 'Image check')}: <span data-testid="community-assessment-status">{p.headline}</span>{p.reason ? ` · ${p.reason}` : ''}</p>
+          {p.recommendation && <p>{p.recommendation}</p>}
+          {p.indications.length > 0 && <ul className="sub">{p.indications.map(line => <li key={line.key}>{line.label}: {line.value}</li>)}</ul>}
+          {p.qualityWarnings.length > 0 && <ul className="sub" style={{ listStyle: 'disc', paddingLeft: 18 }}>{p.qualityWarnings.map(text => <li key={text}>{text}</li>)}</ul>}
+          {p.limitations.length > 0 && <ul className="sub" style={{ listStyle: 'disc', paddingLeft: 18 }}>{p.limitations.map(text => <li key={text}>{text}</li>)}</ul>}
+          <p className="sub" data-testid="community-advisory">{p.advisoryLine}</p>
+        </div>
       </div>
     </div>
   );

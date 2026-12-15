@@ -1,24 +1,6 @@
-/** The map's event feed: outside alerts, which title chips fit, the order of the list, and the satellite picture of a day. Pure, tested in unit/eventFeed.unit.ts. */
+/** The map's event feed: outside alerts, the order of the list, the satellite picture of a day and the distance to a place. Pure, tested in unit/eventFeed.unit.ts. (Label declutter is in map/declutter.ts.) */
 export type NewsItem = { id: string; type: 'fire' | 'drought' | 'flood' | 'cyclone'; title: string; level: 'Green' | 'Orange' | 'Red'; started: string; updated: string; lat: number; lon: number; url: string };
 export const NEWS_TYPE: Record<NewsItem['type'], string> = { fire: 'Forest fire', drought: 'Drought', flood: 'Flood', cyclone: 'Cyclone' };
-
-export type Chip = { id: string; x: number; y: number; width: number; priority: number };
-const CHIP_H = 32, GAP = 10;
-/** How many chips a view may hold: few across the country, more the closer you look. */
-export const chipBudget = (zoom: number) => zoom < 5.5 ? 3 : zoom < 6.5 ? 6 : zoom < 8 ? 12 : 40;
-
-/** Which chips to draw: highest priority first, and a chip that would cover one already placed is left out (its dot stays on the map). */
-export function placeChips(chips: readonly Chip[], limit = Infinity): Set<string> {
-  const placed: Chip[] = [];
-  for (const chip of [...chips].sort((a, b) => b.priority - a.priority)) {
-    if (placed.length >= limit) break;
-    const clash = placed.some(other => Math.abs(other.x - chip.x) < (other.width + chip.width) / 2 && Math.abs(other.y - chip.y) < CHIP_H);
-    if (!clash) placed.push(chip);
-  }
-  return new Set(placed.map(chip => chip.id));
-}
-export const chipWidth = (title: string, status: string) => Math.min(224, 48 + 6.5 * title.length + 6 * status.length);
-export const CHIP_LIFT = CHIP_H / 2 + GAP;
 
 export type FeedOrder = 'recent' | 'severity';
 export function sortFeed<T extends { time?: string; severity: number }>(rows: readonly T[], order: FeedOrder): T[] {
@@ -30,6 +12,13 @@ export function sortFeed<T extends { time?: string; severity: number }>(rows: re
 export function sceneImage(lat: number, lon: number, date: string): string {
   const box = [lat - 0.065, lon - 0.1, lat + 0.065, lon + 0.1].map(v => v.toFixed(4)).join(',');
   return `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=HLS_S30_Nadir_BRDF_Adjusted_Reflectance&CRS=EPSG:4326&BBOX=${box}&WIDTH=640&HEIGHT=416&FORMAT=image/jpeg&TIME=${date}`;
+}
+
+/** Straight-line distance and compass direction from where the person stands to the event. */
+export function fromMe(me: { lat: number; lon: number }, to: { lat: number; lon: number }): { km: number; dir: 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' } {
+  const x = (to.lon - me.lon) * 111.32 * Math.cos(((me.lat + to.lat) / 2) * Math.PI / 180), y = (to.lat - me.lat) * 111.32;
+  const d = Math.hypot(x, y), bearing = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+  return { km: d < 10 ? Math.round(d * 10) / 10 : Math.round(d), dir: (['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const)[Math.round(bearing / 45) % 8] };
 }
 
 export const openLinks = (lat: number, lon: number) => [

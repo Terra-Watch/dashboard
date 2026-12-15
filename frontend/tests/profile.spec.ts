@@ -5,11 +5,12 @@ const ME = (role: string, scopes: string[]) => ({ id: 7, name: 'Test Person', em
 
 test.describe('every role has an account page, and the header reaches it', () => {
   for (const [role, home, label, scopes] of [['control_room_operator', '/ops/queue', 'Control Room operator', ['OD', 'CG']], ['field_crew', '/field/tasks', 'Range Officer', ['OD']]] as const) {
-    test(`${role}: the header's account button opens name, email, role and areas`, async ({ page }) => {
+    test(`${role}: the account menu reaches the page with name, email, role and areas`, async ({ page }) => {
       await signedInAs(page, role, 'Test Person');
       await page.route('**/api/auth/me', route => route.fulfill(json(ME(role, [...scopes]))));
       await page.route(/\/api\/(ops|incidents|handover|ranger|notices|inbox|public)/, route => route.fulfill(json({ items: [], unread: 0 })));
       await page.goto(home);
+      await page.getByRole('button', { name: /^Account/ }).click();                // the account box at the foot of the rail opens the menu
       const account = page.getByRole('link', { name: 'My account' });
       await expect(account).toHaveAttribute('href', role === 'field_crew' ? '/field/me' : '/ops/me');
       await page.goto(role === 'field_crew' ? '/field/me' : '/ops/me');

@@ -2,10 +2,8 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../app/http';
-import { Button } from '../../ui/Button';
-import { SelectField, TextArea, TextField } from '../../ui/Field';
-import { Notice } from '../../ui/Notice';
 import { useCommunities } from '../../lib/community';
+import { AuthArea, AuthError, AuthField, AuthOk, AuthSelect } from './AuthField';
 import { AuthLayout } from './AuthLayout';
 
 const BLANK = { name: '', designation: '', department: '', email: '', state: '', reason: '' };
@@ -33,20 +31,19 @@ export function RequestAccessPage() {
   return (
     <AuthLayout title={t('auth.access.title', 'Ask for staff access')} subtitle={t('auth.access.sub', 'For Control Room staff and Range Officers. Citizens can create an account without asking.')}>
       {sent
-        ? <><Notice kind="success">{t('auth.access.sent', 'Your request was received. An administrator will read it. If it is approved you will get an invitation by email.')}</Notice><p className="mt-4"><Link to="/" className="font-semibold underline">{t('auth.back_home', 'Back to the start')}</Link></p></>
+        ? <><AuthOk>{t('auth.access.sent', 'Your request was received. An administrator will read it. If it is approved you will get an invitation by email.')}</AuthOk><p className="pb-links"><Link to="/">{t('auth.back_home', 'Back to the start')}</Link></p></>
         : (
-          <form onSubmit={event => void submit(event)} noValidate className="space-y-4">
-            {problem && <Notice kind="danger">{problem}</Notice>}
-            <TextField label={t('auth.register.name', 'Full name')} autoComplete="name" value={form.name} maxLength={100} onChange={set('name')} />
-            <TextField label={t('auth.access.designation', 'Designation')} value={form.designation} maxLength={100} onChange={set('designation')} />
-            <TextField label={t('auth.access.department', 'Department or division')} value={form.department} maxLength={150} onChange={set('department')} />
-            <TextField label={t('auth.email', 'Email')} type="email" autoComplete="email" value={form.email} maxLength={200} onChange={set('email')} />
-            <SelectField label={t('auth.access.community', 'Community you work in')} value={form.state} onChange={set('state')}>
+          <>{problem && <AuthError>{problem}</AuthError>}<form onSubmit={event => void submit(event)} noValidate>
+            <AuthField label={t('auth.register.name', 'Full name')} autoComplete="name" value={form.name} maxLength={100} onChange={set('name')} />
+            <AuthField label={t('auth.access.designation', 'Designation')} value={form.designation} maxLength={100} onChange={set('designation')} />
+            <AuthField label={t('auth.access.department', 'Department or division')} value={form.department} maxLength={150} onChange={set('department')} />
+            <AuthField label={t('auth.email', 'Email')} type="email" autoComplete="email" value={form.email} maxLength={200} onChange={set('email')} />
+            <AuthSelect label={t('auth.access.community', 'Community you work in')} value={form.state} onChange={set('state')}>
               <option value="">{t('citizen.report.choose', 'Choose')}</option>{(communities.data?.items ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-            </SelectField>
-            <TextArea label={t('auth.access.reason', 'What you need access for')} value={form.reason} maxLength={500} onChange={set('reason')} />
-            <Button type="submit" block loading={busy} disabled={!complete}>{t('auth.access.submit', 'Send request')}</Button>
-          </form>)}
+            </AuthSelect>
+            <AuthArea label={t('auth.access.reason', 'What you need access for')} value={form.reason} maxLength={500} onChange={set('reason')} />
+            <button type="submit" className="btn pri" aria-busy={busy || undefined} disabled={!complete}>{t('auth.access.submit', 'Send request')}</button>
+          </form></>)}
     </AuthLayout>
   );
 }

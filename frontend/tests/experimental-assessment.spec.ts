@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { hermetic } from './helpers';
 
 // The control-room UI must never present an experimental, unavailable or pending assessment as an approved finding.
 async function signInAsControlRoom(page: import('@playwright/test').Page) {
+  await hermetic(page);   // the shell's own calls (badges, unread count) must not reach a real backend
   await page.addInitScript(() => {
     localStorage.setItem('resq_token', 'control-room-browser-token');
     localStorage.setItem('resq_user', JSON.stringify({ id: 12, name: 'Control fixture', email: 'control@example.test', role: 'control_room_operator' }));

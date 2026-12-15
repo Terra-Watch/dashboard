@@ -12,5 +12,5 @@ const TEXT: Record<Hint, string> = {
 export function PhotoHint({ hints }: { hints: Hint[] }) {
   const { t } = useTranslation();
   if (!hints.length) return null;
-  return <ul className="mt-1 space-y-1 text-sm text-ink-muted">{hints.map(hint => <li key={hint}>{t(`photo.hint.${hint}`, TEXT[hint])}</li>)}</ul>;
+  return <ul className="lim" style={{ margin: 0, paddingLeft: 0, listStyle: "none" }}>{hints.map(hint => <li key={hint}>{t(`photo.hint.${hint}`, TEXT[hint])}</li>)}</ul>;
 }

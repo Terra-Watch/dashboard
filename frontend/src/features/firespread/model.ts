@@ -1,51 +1,52 @@
-import type { MapPoint, MapPolygon } from '../map/geojson';
-
 export type Summary = { bearing: string; bearing_deg: number; cover: 'tree' | 'shrub' | 'grass' | 'crop'; cover_share: number; uphill_share: number | null; slope_deg: number };
 export type BandFacts = { area_km2: number; people: number; cover: Record<string, number> };
 export type Place = { name: string; kind: string; band: number; distance_km: number; bearing: string; lon: number; lat: number };
 export type Affected = { bands: Record<string, BandFacts>; places: { by_band: Record<string, Record<string, number>> }; nearest_settlement: Place | null; roads_in_bands: number; road_names: string[]; models: number };
 export type Horizon = { file: string; burned_file?: string; places_file?: string; roads_file?: string; cells_scored: number; bands: Record<string, number>; summary?: Summary; affected?: Affected };
 export type Check = { burned_km2: number; top_band_km2: number; top_band_capture: number; top_band_precision: number; nearest_capture: number; three_bands_km2: number; three_bands_capture: number };
-export type Fire = { check?: Check; place?: { name: string; kind: string; distance_km: number; bearing: string } | null; event: string; lat: number; lon: number; state?: string; n_detections: number; first_detection: string; last_detection: string; frp_sum: number; overlay_file?: string; horizons?: Record<string, Horizon> };
-/** The ranking as a heat picture and a hillshade picture (data URLs), with the corners they are placed at: top-left, top-right, bottom-right, bottom-left, each [lon, lat]. */
-export type Overlay = { coordinates: [[number, number], [number, number], [number, number], [number, number]]; heat: string; terrain: string };
+export type Fire = { check?: Check; place?: { name: string; kind: string; distance_km: number; bearing: string } | null; event: string; lat: number; lon: number; state?: string; n_detections: number; first_detection: string; last_detection: string; frp_sum: number; horizons?: Record<string, Horizon> };
 export type Overall = { fires: number; burned_km2_median: number; top_band_km2_median: number; top_band_capture_median: number; nearest_capture_median: number; share_capture_80: number; share_capture_under_30: number; share_better_than_nearest: number; three_bands_km2_median: number; three_bands_capture_median: number };
 export type Skill = { horizons: Record<string, { model_iou: number; baseline_iou: number; model_direction_auc: number; baseline_direction_auc: number; cases: number }>; source?: string; check?: Overall };
 export type Run = { run: string; mode: 'replay' | 'live'; at: string; model_tag?: string; outlook?: string; fires: Fire[]; note: string; skill: Skill | null };
 type Ring = Array<[number, number]>;
-type Bands = { features: Array<{ properties: { band: number }; geometry: { type: string; coordinates: Ring[][] } }> };
+type Geom = { type: string; coordinates: unknown };
+/** A run file as the backend serves it: a GeoJSON collection (bands carry `properties.band`). Drawn by the map as it is, never redrawn into other shapes. */
+export type RunGeo = { type: 'FeatureCollection'; features: Array<{ type: 'Feature'; properties: Record<string, unknown>; geometry: Geom }> };
 
-/** Band 3 (highest) is drawn strongest, band 1 (moderate) lightest. Colour is never the only cue: the page also lists the bands in words. */
-const TONE = { 3: 'cell', 2: 'warning', 1: 'advisory' } as const;
+/** Band 3 (highest) is drawn strongest, band 1 lightest. Colour is never the only cue: the reading also lists the bands in words. */
 export const BAND_ORDER = [3, 2, 1] as const;
 
-/** One polygon per outer ring (the map draws single rings; holes are shown filled, which only over-marks a few cells inside a band). */
-export function bandPolygons(bands: Bands, id: string): MapPolygon[] {
-  return bands.features.flatMap(f => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates as unknown as Ring[]])
-    .map((poly, i) => ({ id: `${id}-b${f.properties.band}-${i}`, ring: poly[0], tone: TONE[f.properties.band as 1 | 2 | 3] })));
+const polygonsOf = (g: Geom): Ring[][] => (g.type === 'MultiPolygon' ? (g.coordinates as Ring[][]) : g.type === 'Polygon' ? [g.coordinates as Ring[]] : []);
+function inRing(lon: number, lat: number, ring: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** Inside a polygon or multipolygon: in the outer ring and not in a hole. */
+export function inGeom(lon: number, lat: number, g: Geom): boolean {
+  return polygonsOf(g).some(([outer, ...holes]) => outer && inRing(lon, lat, outer) && !holes.some(h => inRing(lon, lat, h)));
+}
+/** The highest band a point lies in (3, 2 or 1), or 0 outside all three. */
+export function bandAt(bands: RunGeo, lon: number, lat: number): 0 | 1 | 2 | 3 {
+  for (const b of BAND_ORDER) if (bands.features.some(f => f.properties.band === b && inGeom(lon, lat, f.geometry))) return b;
+  return 0;
+}
+export const burnedAt = (burned: RunGeo, lon: number, lat: number): boolean => burned.features.some(f => inGeom(lon, lat, f.geometry));
+
+/** The point `km` away from `from` in direction `deg` (spherical earth; the ground section's ends). */
+export function destination(from: [number, number], deg: number, km: number): [number, number] {
+  const R = 6371, d = km / R, b = (deg * Math.PI) / 180, la = (from[1] * Math.PI) / 180, lo = (from[0] * Math.PI) / 180;
+  const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+  const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+  return [(lo2 * 180) / Math.PI, (la2 * 180) / Math.PI];
 }
 
-/** The burned cells MODIS later showed, drawn as a dashed outline (archived fires only). */
-export function burnedPolygons(g: { features: Array<{ geometry: { type: string; coordinates: Ring[][] } }> }, id: string): MapPolygon[] {
-  return g.features.flatMap(f => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates as unknown as Ring[]]).map((poly, i) => ({ id: `${id}-burned-${i}`, ring: poly[0], tone: 'envelope' as const })));
-}
-
-/** The fire at the start: one outline around the cells within 190 m of its detections. */
-export function footprintPolygons(g: { features: Array<{ geometry: { type: string; coordinates: Ring[][] } }> }, id: string): MapPolygon[] {
-  return g.features.flatMap(f => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates as unknown as Ring[]]).map((poly, i) => ({ id: `${id}-start-${i}`, ring: poly[0], tone: 'observed' as const })));
-}
-
-type Coll = { features: Array<{ geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }> };
-/** Named places from OpenStreetMap as map points (symbol 'task' is the neutral pin; the legend names them). */
-export function placePoints(c: Coll, id: string): Array<MapPoint & { place: Place }> {
-  return c.features.map((f, i) => { const [lon, lat] = f.geometry.coordinates as [number, number]; const p = f.properties as unknown as Place; return { id: `${id}-pl${i}`, lat, lon, symbol: 'village' as const, label: p.name, place: { ...p, lon, lat } }; });
-}
-export function roadLines(c: Coll, id: string) {
-  return c.features.map((f, i) => ({ id: `${id}-rd${i}`, coords: f.geometry.coordinates as Array<[number, number]>, tone: 'road' as const }));
-}
-
-export function pixelPoints(pixels: { features: Array<{ geometry: { coordinates: [number, number] } }> }, id: string): MapPoint[] {
-  return pixels.features.map((f, i) => ({ id: `${id}-p${i}`, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], symbol: 'signal' as const }));
+/** The corners of every ring of a collection, for fitting the map. */
+export function cornersOf(g: RunGeo): Array<{ lat: number; lon: number }> {
+  return g.features.flatMap(f => polygonsOf(f.geometry).flatMap(poly => poly[0].map(([lon, lat]) => ({ lat, lon }))));
 }
 
 type T = (key: string, fallback: string, opts?: Record<string, unknown>) => string;
@@ -71,4 +72,22 @@ export function overallWords(o: Overall, t: T): string[] {
 /** The fire's name: the nearest named place ("near Bussapur"), else the coordinates. The state is a separate fact, never the place. */
 export function fireTitle(f: Pick<Fire, 'place' | 'lat' | 'lon'>, t: T): string {
   return f.place ? t('outlook.near', 'near {{name}}', { name: f.place.name }) : `${f.lat.toFixed(2)}°N ${f.lon.toFixed(2)}°E`;
+}
+
+/** The check line of the Spread outlook reading (concept A `checkText`). With "What burned" off: how the top band did on every test fire. On: this fire.
+ * A fire that burned much more than the top band holds says so; one that burned less is not told "far more". */
+export function checkLine(on: boolean, check: Check | undefined, overall: Overall | undefined, t: T): string {
+  if (on && check) {
+    return check.burned_km2 > check.top_band_km2 * 1.5
+      ? t('outlook.chk_big', 'It burned {{burned}} km², far more than the top band holds ({{top}} km²): the band held {{cap}} % of it, and {{prec}} % of the band burned.', { burned: check.burned_km2, top: check.top_band_km2, cap: pct(check.top_band_capture), prec: pct(check.top_band_precision) })
+      : t('outlook.chk_small', 'It burned {{burned}} km². The top band ({{top}} km²) held {{cap}} % of it, and {{prec}} % of the band burned.', { burned: check.burned_km2, top: check.top_band_km2, cap: pct(check.top_band_capture), prec: pct(check.top_band_precision) });
+  }
+  return overall
+    ? t('outlook.chk_all', 'On all {{n}} test fires of 2025 the top band held {{cap}} % of what burned (median). Turn on to check this fire.', { n: overall.fires, cap: pct(overall.top_band_capture_median) })
+    : t('outlook.chk_none', 'The check on test fires is not available for this run.');
+}
+
+/** Where the nearest settlement lies against the bands, in words. */
+export function bandWords(band: number, t: T): string {
+  return band === 3 ? t('outlook.in_top', 'lies in the top band') : band === 2 ? t('outlook.in_mid', 'lies in the middle band') : band === 1 ? t('outlook.in_low', 'lies in the lowest band') : t('outlook.in_none', 'lies outside the three bands');
 }

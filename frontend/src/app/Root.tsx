@@ -1,16 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, lazy, useEffect, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
+import { ContextBar } from '../ui/ground/ContextBar';
 import '../ui/i18n';
 import { applyTheme, readTheme } from '../ui/theme';
 import { UpdatePrompt } from '../ui/UpdatePrompt';
 import { PositionProvider } from '../features/field/Position';
 import { StatusPage } from '../features/system/StatusPage';
-import { Brand } from '../components/Brand';
 import { useSession } from './session';
 import { homePath } from '../ui/nav';
-import { LogoLoader } from '../ui/Loading';
 
 // Every screen is loaded when it is first opened, so the landing page and sign-in stay small and the map code only loads with a map.
 const AcceptInvitePage = lazy(() => import('../features/auth/AcceptInvitePage').then(m => ({ default: m.AcceptInvitePage })));
@@ -37,32 +35,36 @@ const OpsStationsPage = lazy(() => import('../features/stations/OpsStationsPage'
 const OpsStationPage = lazy(() => import('../features/stations/OpsStationPage').then(m => ({ default: m.OpsStationPage })));
 const FieldStationsPage = lazy(() => import('../features/stations/FieldPages').then(m => ({ default: m.FieldStationsPage })));
 const FieldStationPage = lazy(() => import('../features/stations/FieldPages').then(m => ({ default: m.FieldStationPage })));
-const FieldSatellitePage = lazy(() => import('../features/stations/FieldPages').then(m => ({ default: m.FieldSatellitePage })));
-const SatellitePage = lazy(() => import('../features/ops/SatellitePage').then(m => ({ default: m.SatellitePage })));
 const OpsMapPage = lazy(() => import('../features/ops/MapPage').then(m => ({ default: m.OpsMapPage })));
 const OpsFieldPage = lazy(() => import('../features/ops/FieldPage').then(m => ({ default: m.OpsFieldPage })));
 const OpsIncidentPage = lazy(() => import('../features/ops/IncidentPage').then(m => ({ default: m.OpsIncidentPage })));
 const NoticesPage = lazy(() => import('../features/ops/NoticesPage').then(m => ({ default: m.NoticesPage })));
 const FiresBoardPage = lazy(() => import('../features/fires/BoardPage').then(m => ({ default: m.FiresBoardPage })));
 const FirePage = lazy(() => import('../features/fires/FirePage').then(m => ({ default: m.FirePage })));
-const FieldFiresPage = lazy(() => import('../features/fires/FieldPage').then(m => ({ default: m.FieldFiresPage })));
+// Dev only: every phase 4 component in every state (tests/ground.spec.ts). `import.meta.env.DEV` is false in a production build, so the page and its chunk are not built.
+const GroundGallery = import.meta.env.DEV ? lazy(() => import('../features/dev/GroundGallery').then(m => ({ default: m.GroundGallery }))) : null;
 const OutlookPage = lazy(() => import('../features/outlook/OutlookPage').then(m => ({ default: m.OutlookPage })));
 const BoardPage = lazy(() => import('../features/forecast/BoardPage').then(m => ({ default: m.BoardPage })));
-const CardPage = lazy(() => import('../features/forecast/CardPage').then(m => ({ default: m.CardPage })));
 const OpsLayout = lazy(() => import('../features/ops/OpsLayout').then(m => ({ default: m.OpsLayout })));
 const QueuePage = lazy(() => import('../features/ops/QueuePage').then(m => ({ default: m.QueuePage })));
 const CapturePage = lazy(() => import('../features/field/CapturePage').then(m => ({ default: m.CapturePage })));
 const FieldLayout = lazy(() => import('../features/field/FieldLayout').then(m => ({ default: m.FieldLayout })));
-const FieldMapPage = lazy(() => import('../features/field/MapPage').then(m => ({ default: m.FieldMapPage })));
 const OpsMePage = lazy(() => import('../features/ops/MePage').then(m => ({ default: m.OpsMePage })));
 const FieldNoticesPage = lazy(() => import('../features/field/NoticesPage').then(m => ({ default: m.FieldNoticesPage })));
 const MePage = lazy(() => import('../features/field/MePage').then(m => ({ default: m.MePage })));
-const TaskDetailPage = lazy(() => import('../features/field/TaskDetailPage').then(m => ({ default: m.TaskDetailPage })));
-const TasksPage = lazy(() => import('../features/field/TasksPage').then(m => ({ default: m.TasksPage })));
+const AroundPage = lazy(() => import('../features/field/AroundPage').then(m => ({ default: m.AroundPage })));
+const MorePage = lazy(() => import('../features/field/MorePage').then(m => ({ default: m.MorePage })));
 
+/** While a screen's code loads: the shell's own bar with the loading line, and an empty stage (BUILD_SPEC.md 2.12). */
 function Waiting() {
-  const { t } = useTranslation();
-  return <div data-rq-app className="min-h-screen bg-canvas text-ink"><header className="flex min-h-14 items-center border-b border-line bg-surface px-4"><Brand /></header><main><LogoLoader label={t('common.loading', 'Loading…')} /></main></div>;
+  return <div data-rq-app className="tw-root nav-rail st-loading"><div id="app" className="no-insp"><nav id="nav" aria-label="Sections" /><ContextBar title="" loading /><main id="stage" className="doc"><span className="vh">Loading</span></main></div></div>;
+}
+
+/** A redirect that keeps the query the old address carried (for example `?fire=…`) and adds the new `show` value. */
+function Moved({ to, show }: { to: string; show: string }) {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search); params.set('show', show);
+  return <Navigate to={`${to}?${params.toString()}`} replace />;
 }
 
 /** The installed app starts at `/?source=pwa`. A signed-in person goes straight to their own home; everyone else sees the landing page. */
@@ -85,6 +87,7 @@ export function Root() {
       <Suspense fallback={<Waiting />}>
       <Routes>
         <Route path="/" element={<PwaStart><LandingPage /></PwaStart>} />
+        {GroundGallery && <Route path="/__ground" element={<GroundGallery />} />}
         <Route path="/login" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />
@@ -106,7 +109,8 @@ export function Root() {
           <Route path="incidents/new" element={<LogReportPage />} />
           <Route path="incidents/:id" element={<OpsIncidentPage />} />
           <Route path="map" element={<OpsMapPage />} />
-          <Route path="satellite" element={<SatellitePage />} />
+          <Route path="satellite" element={<Moved to="/ops/fires" show="detections" />} />
+          <Route path="around" element={<AroundPage />} />
           <Route path="forecast" element={<BoardPage />} />
           <Route path="fires" element={<FiresBoardPage />} />
           <Route path="fires/:id" element={<FirePage />} />
@@ -124,15 +128,15 @@ export function Root() {
         <Route path="/app/whatif" element={<Navigate to="/ops/outlook" replace />} />
         <Route path="/field" element={<PositionProvider><FieldLayout /></PositionProvider>}>
           <Route index element={<Navigate to="tasks" replace />} />
-          <Route path="tasks" element={<TasksPage />} />
-          <Route path="tasks/:id" element={<TaskDetailPage />} />
-          <Route path="forecast" element={<CardPage />} />
-          <Route path="map" element={<FieldMapPage />} />
+          <Route path="tasks/:id?" element={<AroundPage />} />
+          <Route path="forecast" element={<BoardPage />} />
+          <Route path="map" element={<Navigate to="/field/tasks" replace />} />
           <Route path="capture" element={<CapturePage />} />
-          <Route path="fires" element={<FieldFiresPage />} />
+          <Route path="fires" element={<Moved to="/field/tasks" show="fires" />} />
           <Route path="stations" element={<FieldStationsPage />} />
           <Route path="stations/:id" element={<FieldStationPage />} />
-          <Route path="satellite" element={<FieldSatellitePage />} />
+          <Route path="satellite" element={<Moved to="/field/tasks" show="heat" />} />
+          <Route path="more" element={<MorePage />} />
           <Route path="notices" element={<FieldNoticesPage />} />
           <Route path="me" element={<MePage />} />
         </Route>

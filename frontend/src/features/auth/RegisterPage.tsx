@@ -1,12 +1,9 @@
-import { Check, Circle } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { registerCitizen } from '../../app/session';
-import { Button } from '../../ui/Button';
-import { TextField } from '../../ui/Field';
-import { Notice } from '../../ui/Notice';
 import { homePath } from '../../ui/nav';
+import { AuthError, AuthField } from './AuthField';
 import { AuthLayout } from './AuthLayout';
 import { PasswordField } from './PasswordField';
 import { checkPassword } from './rules';
@@ -33,27 +30,27 @@ export function RegisterPage() {
     finally { setBusy(false); }
   }
 
-  const Rule = ({ ok, text }: { ok: boolean; text: string }) => <li className={`flex items-center gap-2 ${ok ? 'text-ok' : 'text-ink-muted'}`}>{ok ? <Check aria-hidden="true" size={16} /> : <Circle aria-hidden="true" size={16} />}<span>{text}{ok ? ' ✓' : ''}</span></li>;
+  const Rule = ({ ok, text }: { ok: boolean; text: string }) => <li data-ok={ok}><i aria-hidden="true" /><span>{text}{ok ? ' ✓' : ''}</span></li>;
 
   return (
     <AuthLayout title={t('auth.register.title')}>
-      <form onSubmit={event => void submit(event)} noValidate className="space-y-4">
-        {problem && <Notice kind="danger">{problem}</Notice>}
-        <TextField label={t('auth.register.name')} autoComplete="name" value={name} onChange={event => setName(event.target.value)} />
-        <TextField label={t('auth.email')} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} />
+      {problem && <AuthError>{problem}</AuthError>}
+      <form onSubmit={event => void submit(event)} noValidate>
+        <AuthField label={t('auth.register.name')} autoComplete="name" value={name} onChange={event => setName(event.target.value)} />
+        <AuthField label={t('auth.email')} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} />
         <PasswordField label={t('auth.password')} autoComplete="new-password" hint={t('auth.register.rules')} value={password} onChange={event => setPassword(event.target.value)} />
         {password && (
-          <ul className="space-y-1 text-sm" aria-live="polite">
+          <ul className="pb-rules" aria-live="polite">
             <Rule ok={check.lengthOk} text={t('citizen.v2.rule_len', '10 or more characters')} /><Rule ok={check.notCommon} text={t('citizen.v2.rule_common', 'Not a common password')} /><Rule ok={check.notEmail} text={t('citizen.v2.rule_email', 'Does not contain your email')} />
           </ul>
         )}
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 size-5 accent-[var(--tw-action)]" />
+        <label className="pb-check">
+          <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
           <span>{t('auth.register.consent')}</span>
         </label>
-        <Button type="submit" block loading={busy} disabled={!ready}>{t('auth.register.submit')}</Button>
+        <button type="submit" className="btn pri" aria-busy={busy || undefined} disabled={!ready}>{t('auth.register.submit')}</button>
       </form>
-      <p className="mt-6 border-t border-line pt-4 text-sm"><Link to="/login" className="font-semibold underline">{t('auth.register.have')}</Link></p>
+      <p className="pb-links"><Link to="/login">{t('auth.register.have')}</Link></p>
     </AuthLayout>
   );
 }

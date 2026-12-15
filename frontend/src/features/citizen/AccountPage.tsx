@@ -1,18 +1,14 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
-import { Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../app/http';
 import { signOut } from '../../app/session';
-import { Button } from '../../ui/Button';
-import { TextField } from '../../ui/Field';
-import { LanguageMenu } from '../../ui/LanguageMenu';
-import { Notice } from '../../ui/Notice';
-import { Card, PageTitle, Skeleton } from '../../ui/Page';
-import { ThemeMenu } from '../../ui/ThemeMenu';
+import { LightControl } from '../../ui/ground/LightControl';
+import { Inbox, useUnread } from '../../ui/Inbox';
 import { formatWhen } from './format';
+import { Blk, Doc, Fld, Failed, Loading, Note, Panel } from './parts';
 
 type Account = { id: number; name: string; email: string; created_at: string; consented_at: string | null };
 
@@ -26,6 +22,8 @@ export function AccountPage() {
   const [password, setPassword] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteProblem, setDeleteProblem] = useState('');
+  const [inbox, setInbox] = useState(false);
+  const unread = useUnread();
 
   async function exportData() {
     setExporting(true); setProblem('');
@@ -45,45 +43,58 @@ export function AccountPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <PageTitle title={t('nav.account')} />
-      <Card title={t('citizen.account.profile', 'Your account')}>
-        {account.isLoading ? <Skeleton lines={2} /> : account.data ? (
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div><dt className="text-sm font-bold text-ink-muted">{t('citizen.account.name', 'Name')}</dt><dd>{account.data.account.name}</dd></div>
-            <div><dt className="text-sm font-bold text-ink-muted">{t('auth.email')}</dt><dd className="break-all">{account.data.account.email}</dd></div>
-            <div><dt className="text-sm font-bold text-ink-muted">{t('citizen.account.joined', 'Joined')}</dt><dd>{formatWhen(account.data.account.created_at)}</dd></div>
-            <div><dt className="text-sm font-bold text-ink-muted">{t('citizen.account.consent', 'Privacy notice accepted')}</dt><dd>{formatWhen(account.data.account.consented_at) || '—'}</dd></div>
-          </dl>) : <Notice kind="danger">{t('citizen.account.error', 'Your account details could not be loaded.')}{' '}<button type="button" className="font-semibold underline" onClick={() => void signOut().then(() => navigate('/login', { replace: true }))}>{t('auth.sign_in_again', 'Sign out and sign in again')}</button></Notice>}
-      </Card>
+    <Doc>
+      <Panel label={t('citizen.account.profile', 'Your account')}>
+        <Blk title={t('citizen.account.profile', 'Your account')}>
+          {account.isLoading ? <Loading lines={2} /> : account.data ? (
+            <dl className="kv2">
+              <div><dt>{t('citizen.account.name', 'Name')}</dt><dd>{account.data.account.name}</dd></div>
+              <div><dt>{t('auth.email')}</dt><dd>{account.data.account.email}</dd></div>
+              <div><dt>{t('citizen.account.joined', 'Joined')}</dt><dd>{formatWhen(account.data.account.created_at)}</dd></div>
+              <div><dt>{t('citizen.account.consent', 'Privacy notice accepted')}</dt><dd>{formatWhen(account.data.account.consented_at) || '—'}</dd></div>
+            </dl>) : <Failed>{t('citizen.account.error', 'Your account details could not be loaded.')}{' '}<button type="button" className="cz-link" onClick={() => void signOut().then(() => navigate('/login', { replace: true }))}>{t('auth.sign_in_again', 'Sign out and sign in again')}</button></Failed>}
+        </Blk>
+        <Blk>
+          <ul className="rows" style={{ margin: '-14px -18px' }}>
+            <li><button type="button" className="row" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onClick={() => setInbox(true)}><span className="nm">{t('citizen.account.notifications', 'Notifications')}</span><span />{unread > 0 ? <span className="ct" aria-hidden="true">{unread}</span> : <span />}</button></li>
+          </ul>
+        </Blk>
+      </Panel>
 
-      <Card title={t('citizen.account.display', 'Language and theme')}>
-        <div className="flex flex-wrap items-center gap-3"><LanguageMenu /><ThemeMenu /></div>
-      </Card>
+      <Panel label={t('citizen.account.display', 'Light')}>
+        <Blk title={t('citizen.account.display', 'Light')}><LightControl /></Blk>
+      </Panel>
 
-      <Card title={t('citizen.account.privacy', 'Your data')}>
-        <p className="text-ink-muted">{t('citizen.account.privacy_body', 'You can download everything we hold about you, or close your account. Reports already handed to staff stay as safety records without your name.')}</p>
-        {problem && <Notice kind="danger" className="mt-3">{problem}</Notice>}
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button variant="secondary" loading={exporting} onClick={() => void exportData()} icon={<Download aria-hidden="true" size={18} />}>{t('citizen.account.export', 'Download my data')}</Button>
-          <Dialog.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setPassword(''); setDeleteProblem(''); } }}>
-            <Dialog.Trigger asChild><Button variant="danger" icon={<Trash2 aria-hidden="true" size={18} />}>{t('citizen.account.delete', 'Close my account')}</Button></Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-              <Dialog.Content data-rq-app className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-control bg-surface p-5 text-ink">
-                <Dialog.Title className="text-xl font-bold">{t('citizen.account.delete_title', 'Close your account?')}</Dialog.Title>
-                <Dialog.Description className="mt-2 text-ink-muted">{t('citizen.account.delete_body', 'You will be signed out and cannot sign in again. Your posts and chat messages are removed. This cannot be undone.')}</Dialog.Description>
-                {deleteProblem && <Notice kind="danger" className="mt-3">{deleteProblem}</Notice>}
-                <div className="mt-4"><TextField label={t('citizen.account.confirm_password', 'Type your password to confirm')} type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /></div>
-                <div className="mt-5 flex justify-end gap-2">
-                  <Dialog.Close asChild><Button variant="secondary">{t('citizen.account.keep', 'Keep my account')}</Button></Dialog.Close>
-                  <Button variant="danger" loading={deleting} disabled={!password} onClick={() => void deleteAccount()}>{t('citizen.account.delete_confirm', 'Close account')}</Button>
-                </div>
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
-        </div>
-      </Card>
-    </div>
+      <Panel label={t('citizen.account.privacy', 'Your data')}>
+        <Blk title={t('citizen.account.privacy', 'Your data')}>
+          <p>{t('citizen.account.privacy_body', 'You can download everything we hold about you, or close your account. Reports already handed to staff stay as safety records without your name.')}</p>
+          {problem && <div style={{ marginTop: 10 }}><Note kind="danger">{problem}</Note></div>}
+          <div className="acts" style={{ marginTop: 12 }}>
+            <button type="button" className="btn" disabled={exporting} aria-busy={exporting || undefined} onClick={() => void exportData()}>{t('citizen.account.export', 'Download my data')}</button>
+            <Dialog.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setPassword(''); setDeleteProblem(''); } }}>
+              <Dialog.Trigger asChild><button type="button" className="btn">{t('citizen.account.delete', 'Close my account')}</button></Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="cz-scrim" />
+                <Dialog.Content data-rq-app className="cz-dialog">
+                  <Dialog.Title asChild><h2>{t('citizen.account.delete_title', 'Close your account?')}</h2></Dialog.Title>
+                  <Dialog.Description>{t('citizen.account.delete_body', 'You will be signed out and cannot sign in again. Your posts and chat messages are removed. This cannot be undone.')}</Dialog.Description>
+                  {deleteProblem && <Note kind="danger">{deleteProblem}</Note>}
+                  <Fld label={t('citizen.account.confirm_password', 'Type your password to confirm')}><input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /></Fld>
+                  <div className="acts">
+                    <Dialog.Close asChild><button type="button" className="btn">{t('citizen.account.keep', 'Keep my account')}</button></Dialog.Close>
+                    <button type="button" className="btn pri" disabled={deleting || !password} aria-busy={deleting || undefined} onClick={() => void deleteAccount()}>{t('citizen.account.delete_confirm', 'Close account')}</button>
+                  </div>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        </Blk>
+      </Panel>
+
+      <Panel>
+        <Blk><button type="button" className="btn" onClick={() => void signOut().then(() => navigate('/', { replace: true }))}>{t('citizen.account.sign_out', 'Sign out')}</button></Blk>
+      </Panel>
+      <Inbox role="citizen" open={inbox} onOpenChange={setInbox} />
+    </Doc>
   );
 }

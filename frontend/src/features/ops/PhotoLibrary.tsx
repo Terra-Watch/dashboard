@@ -2,8 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api } from '../../app/http';
-import { Button } from '../../ui/Button';
-import { Notice } from '../../ui/Notice';
+import { Button, Group, Msg, RadioRow } from '../../ui/ground/Form';
 import { Skeleton } from '../../ui/Page';
 import { useEvidenceImage } from '../incidents/useEvidenceImage';
 
@@ -22,14 +21,12 @@ function Photo({ item, onDone }: { item: Item; onDone: () => void }) {
     finally { setBusy(false); }
   }
   return (
-    <li className="border-b border-line py-4">
-      {state.status === 'ready' ? <img src={state.url} alt={t('ops.library.alt', 'A photo shared for the photo check')} className="max-h-64 w-auto max-w-full rounded-lg border border-line object-contain" /> : <p className="text-ink-muted">{t('ops.library.loading', 'Loading photo…')}</p>}
-      <fieldset className="mt-3"><legend className="font-semibold">{t('ops.library.scene', 'What is in the photo?')}</legend>
-        <div className="grid gap-1">{SCENES.map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2"><input type="radio" name={`scene-${item.id}`} checked={scene === value} onChange={() => setScene(value)} />{t(`ops.library.scene_${value}`, label)}</label>)}</div></fieldset>
-      <fieldset className="mt-3"><legend className="font-semibold">{t('ops.library.origin', 'Where does it come from?')}</legend>
-        <div className="grid gap-1">{ORIGINS.map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2"><input type="radio" name={`origin-${item.id}`} checked={origin === value} onChange={() => setOrigin(value)} />{t(`ops.library.origin_${value}`, label)}</label>)}</div></fieldset>
-      {problem && <Notice kind="danger">{problem}</Notice>}
-      <Button className="mt-3" loading={busy} disabled={!scene || !origin} onClick={() => void save()}>{t('ops.library.save', 'Save labels')}</Button>
+    <li>
+      {state.status === 'ready' ? <img src={state.url} alt={t('ops.library.alt', 'A photo shared for the photo check')} className="photoimg" /> : <p className="sub">{t('ops.library.loading', 'Loading photo…')}</p>}
+      <Group legend={t('ops.library.scene', 'What is in the photo?')}>{SCENES.map(([value, label]) => <RadioRow key={value} name={`scene-${item.id}`} checked={scene === value} onChange={() => setScene(value)} label={t(`ops.library.scene_${value}`, label)} />)}</Group>
+      <Group legend={t('ops.library.origin', 'Where does it come from?')}>{ORIGINS.map(([value, label]) => <RadioRow key={value} name={`origin-${item.id}`} checked={origin === value} onChange={() => setOrigin(value)} label={t(`ops.library.origin_${value}`, label)} />)}</Group>
+      {problem && <Msg kind="danger">{problem}</Msg>}
+      <div><Button variant="primary" loading={busy} disabled={!scene || !origin} onClick={() => void save()}>{t('ops.library.save', 'Save labels')}</Button></div>
     </li>
   );
 }
@@ -42,14 +39,14 @@ export function PhotoLibrary() {
   const list = useQuery({ queryKey: ['library-list'], queryFn: () => api<{ items: Item[] }>('/api/photo-library?status=unlabeled&limit=20') });
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['library-list'] }); void queryClient.invalidateQueries({ queryKey: ['library-stats'] }); };
   return (
-    <div className="space-y-4">
+    <div style={{ display: 'grid', gap: 12 }}>
       <div>
-        <h3 className="text-lg font-bold">{t('ops.library.title', 'Photo library for the photo check')}</h3>
-        <p className="text-sm text-ink-muted">{t('ops.library.help', 'These photos were shared by citizens who agreed. Label each one honestly. When there are enough of every kind, we test the check on them and tune it.')}</p>
-        {stats.data && <p className="mt-2 font-semibold">{t('ops.library.progress', { labeled: stats.data.labeled, target: stats.data.target, total: stats.data.total, defaultValue: '{{labeled}} labelled of {{target}} needed ({{total}} shared so far)' })}</p>}
+        <h3 className="sh">{t('ops.library.title', 'Photo library for the photo check')}</h3>
+        <p className="lim">{t('ops.library.help', 'These photos were shared by citizens who agreed. Label each one honestly. When there are enough of every kind, we test the check on them and tune it.')}</p>
+        {stats.data && <p style={{ fontWeight: 700, marginTop: 6 }}>{t('ops.library.progress', { labeled: stats.data.labeled, target: stats.data.target, total: stats.data.total, defaultValue: '{{labeled}} labelled of {{target}} needed ({{total}} shared so far)' })}</p>}
       </div>
-      {list.isLoading ? <Skeleton lines={4} /> : !list.data?.items.length ? <p className="py-2 text-ink-muted">{t('ops.library.empty', 'No photos are waiting for labels.')} {t('ops.library.empty_hint', 'Photos appear here when a citizen agrees to share one with their report.')}</p>
-        : <ul className="grid gap-x-8 lg:grid-cols-2">{list.data.items.map(item => <Photo key={item.id} item={item} onDone={refresh} />)}</ul>}
+      {list.isLoading ? <Skeleton lines={4} /> : !list.data?.items.length ? <p className="sub">{t('ops.library.empty', 'No photos are waiting for labels.')} {t('ops.library.empty_hint', 'Photos appear here when a citizen agrees to share one with their report.')}</p>
+        : <ul className="dlist photolist" style={{ margin: '0 -18px' }}>{list.data.items.map(item => <Photo key={item.id} item={item} onDone={refresh} />)}</ul>}
     </div>
   );
 }
