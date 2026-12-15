@@ -26,9 +26,15 @@ frontend/.playwright-output/
 # large data / generated results
 results/
 data/
+!forecast/data/
 frontend/public/tiles/*.pmtiles
 # the one basemap file the deployed site needs (India, zoom 0 to 9, from a Protomaps build; rebuild with: pmtiles extract <build>.pmtiles resq-basemap.pmtiles --bbox=68.1,6.7,97.4,35.7 --maxzoom=9)
 !frontend/public/tiles/resq-basemap.pmtiles
+# elevation archives built by frontend/scripts/make_dem.py (manifest: frontend/public/tiles/dem.manifest.json)
+!frontend/public/tiles/dem.pmtiles
+!frontend/public/tiles/dem-fires.pmtiles
+# resumable download cache for make_dem.py
+frontend/scripts/.dem-cache/
 backend/tests/fixtures/**/weights.pt
 
 # generated simulation diagnostics and local cookie jars

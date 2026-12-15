@@ -1,6 +1,6 @@
 """Area forecast: the chance that a fire is detected in each forest area (about 55 km) tomorrow, with a level, what is usual for the week, and the places to look at.
-Serves, read-only, the files written by the forecast job (forecast/live/area_forecast.py): <date>.json per forecast date and index.json, read from
-FIRE_FORECAST_DIR (env), else runtime_data/area_forecast, else the replay days shipped with the code (app/area_forecast_data), which is what a read-only deployment sees.
+Serves the forecasts the daily job posts (forecast/live/area_forecast.py). They are kept in the database (resq_area_forecasts), because a read-only deployment has no disk.
+With FIRE_FORECAST_DIR set they are <date>.json files there instead. With nothing posted: runtime_data/area_forecast, else the replay days shipped with the code (app/area_forecast_data, mode "replay").
 Only chances and levels are served, never model scores. A person sees the areas inside their community (rangers) or their states (everyone else); an admin sees all."""
 import hmac
 import json
@@ -33,12 +33,30 @@ def _archive_root() -> Path:
     return Path(__file__).resolve().parents[1] / "area_forecast_data"
 
 
+def _posted(sql: str, **params) -> list:
+    """Rows of the posted forecasts; none when FIRE_FORECAST_DIR is used instead. A database error is raised, so an outage does not read as "no forecast"."""
+    if os.environ.get("FIRE_FORECAST_DIR"):
+        return []
+    from sqlalchemy import text
+    from ..database.session import engine
+    with engine.connect() as db:
+        return db.execute(text(sql), params).all()
+
+
 def _dates(root: Path | None = None) -> list[str]:
+    if root is None:
+        stored = [r[0] for r in _posted("SELECT forecast_date FROM resq_area_forecasts ORDER BY forecast_date")]
+        if stored:
+            return stored
     root = root or _root()
     return sorted(p.stem for p in root.glob("*.json") if _DATE.match(p.stem)) if root.is_dir() else []
 
 
 def _load(date: str, root: Path | None = None) -> dict:
+    if root is None and _DATE.match(date):
+        rows = _posted("SELECT body FROM resq_area_forecasts WHERE forecast_date = :d", d=date)
+        if rows:
+            return rows[0][0]
     root = root or _root()
     if not _DATE.match(date) or date not in _dates(root):
         raise HTTPException(status_code=404, detail="No forecast for that date")
@@ -62,6 +80,8 @@ def _scoped(body: dict, user: dict, archive: bool = False) -> dict:
     levels = [lv["id"] for lv in body["levels"]]
     out = {**body, "areas": areas, "scope": scope, "summary": {k: sum(1 for a in areas if a["level"] == k) for k in levels}, "areas_scored": len(areas)}
     out.pop("outcome", None)
+    if scope != "all":
+        out.pop("yesterday", None)   # the record counts every area, so it would not match the areas this person sees
     if archive and body.get("mode") == "replay":
         flagged = [a for a in areas if a["level"] in ("high", "extreme")]; hit = [a for a in areas if a.get("fire_detected")]
         out["outcome"] = {"areas_with_fire": len(hit), "in_high_or_extreme": sum(1 for a in hit if a["level"] in ("high", "extreme")),
@@ -102,19 +122,23 @@ def _burning(body: dict, areas: list[dict]) -> None:
         return
 
 
-def _writable_root() -> Path:
-    """Where a posted forecast is stored: FIRE_FORECAST_DIR, else runtime_data/area_forecast. Never the folder shipped with the code."""
-    root = Path(os.environ["FIRE_FORECAST_DIR"]) if os.environ.get("FIRE_FORECAST_DIR") else Path(__file__).resolve().parents[2] / "runtime_data" / "area_forecast"
-    try:
-        root.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        raise HTTPException(status_code=503, detail="This deployment cannot store forecasts") from None
-    return root
+def _store(date: str, body: dict) -> None:
+    """One forecast per date, replaced when the job reruns."""
+    payload = json.dumps(body, separators=(",", ":"))
+    if os.environ.get("FIRE_FORECAST_DIR"):
+        root = Path(os.environ["FIRE_FORECAST_DIR"]); root.mkdir(parents=True, exist_ok=True)
+        tmp = root / f"{date}.json.tmp"; tmp.write_text(payload); tmp.replace(root / f"{date}.json")
+        return
+    from sqlalchemy import text
+    from ..database.session import engine
+    with engine.begin() as db:
+        db.execute(text("""INSERT INTO resq_area_forecasts (forecast_date, body) VALUES (:d, CAST(:b AS JSONB))
+            ON CONFLICT (forecast_date) DO UPDATE SET body = excluded.body, received_at = now()"""), {"d": date, "b": payload})
 
 
 @router.post("/runs")
 def ingest(body: dict = Body(...), x_ingest_token: str | None = Header(None)):
-    """The daily job posts its area forecast here (same shared secret as the risk run). One file per forecast date, replaced when the job reruns."""
+    """The daily job posts its area forecast here (same shared secret as the risk run)."""
     expected = risk_settings.ingest_token()
     if not expected:
         raise HTTPException(status_code=404, detail="Not found")
@@ -127,8 +151,7 @@ def ingest(body: dict = Body(...), x_ingest_token: str | None = Header(None)):
         raise HTTPException(status_code=422, detail="Not an area forecast")
     if any("score" in a for a in body["areas"]):
         raise HTTPException(status_code=422, detail="Model scores must not be sent")
-    root = _writable_root(); tmp = root / f"{date}.json.tmp"
-    tmp.write_text(json.dumps(body, separators=(",", ":"))); tmp.replace(root / f"{date}.json")
+    _store(date, body)
     return {"stored": date, "areas": len(body["areas"])}
 
 

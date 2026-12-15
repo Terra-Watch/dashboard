@@ -118,6 +118,11 @@ def init_db() -> None:
                     entity_id TEXT NOT NULL,
                     metadata JSONB NOT NULL DEFAULT '{}'
                 )""",
+                """CREATE TABLE IF NOT EXISTS resq_area_forecasts (
+                    forecast_date TEXT PRIMARY KEY,
+                    body JSONB NOT NULL,
+                    received_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )""",
                 """CREATE TABLE IF NOT EXISTS resq_access_requests (
                     id SERIAL PRIMARY KEY,
                     name TEXT NOT NULL,

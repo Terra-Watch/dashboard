@@ -46,6 +46,7 @@ class OpsEventsTests(unittest.TestCase):
             return httpx.Response(204, request=httpx.Request('GET', url))
         with patch.object(events.httpx, 'get', side_effect=one_fails):
             self.assertTrue(self.client.get('/api/ops/events/news').json()['partial'])
+        events._cache.update(at=0.0, body=None)   # a half answer is now kept for a minute; this part is about no answer at all
         with patch.object(events.httpx, 'get', side_effect=httpx.ConnectTimeout('down')):
             self.assertEqual(self.client.get('/api/ops/events/news').status_code, 502)
 
@@ -55,9 +56,11 @@ class OpsEventsTests(unittest.TestCase):
             self.assertEqual(self.client.get('/api/ops/events/scenes?lat=17.4&lon=76.7').json(), {'items': [{'date': '2026-12-11', 'cloud': 6}]})
         self.assertEqual(self.client.get('/api/ops/events/scenes?lat=51&lon=0').status_code, 422)
 
-    def test_needs_a_staff_role(self):
+    def test_citizens_read_official_alerts_but_not_satellite_dates(self):
         app.dependency_overrides[current_redesign_user] = lambda: {'id': 2, 'role': 'citizen'}
-        self.assertEqual(self.client.get('/api/ops/events/news').status_code, 403)
+        with patch.object(events.httpx, 'get', return_value=httpx.Response(204, request=httpx.Request('GET', 'https://example.test'))):
+            self.assertEqual(self.client.get('/api/ops/events/news').status_code, 200)
+        self.assertEqual(self.client.get('/api/ops/events/scenes?lat=17.4&lon=76.7').status_code, 403)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ def post(run_dir, url, token):
         if r.status_code >= 500: raise httpx.TransportError(f"HTTP {r.status_code}")
         if r.status_code != 200: raise RuntimeError(f"the dashboard refused the area forecast: HTTP {r.status_code} {r.text[:200]}")
         return r.json()["stored"]
-    return retry(once, retry_on=(httpx.TransportError,))
+    return retry(once, retry_on=(httpx.TransportError,), deadline_s=1200)
 
 
 if __name__ == "__main__":

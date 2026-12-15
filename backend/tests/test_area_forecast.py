@@ -77,6 +77,7 @@ class AreaForecastTests(unittest.TestCase):
         with patch.object(area_forecast, "ranger_communities", return_value=None), patch.object(area_forecast, "user_scopes", return_value={"OD"}):
             body = self.client("control_room_operator").get("/api/area-forecast/2025-03-14").json()
         self.assertEqual(([a["id"] for a in body["areas"]], body["scope"], body["summary"]), ([1], "state", {"none": 0, "moderate": 0, "high": 1}))
+        self.assertNotIn("yesterday", body)
 
     def test_a_ranger_sees_the_areas_inside_the_community(self):
         with patch.object(area_forecast, "ranger_communities", return_value=[7]), patch.object(area_forecast, "touches_communities", side_effect=lambda ids, bbox: bbox[1] < 25):
@@ -118,11 +119,30 @@ class AreaForecastTests(unittest.TestCase):
             for bad in ({**body, "date": "../x"}, {**body, "areas": []}, {**body, "areas": [{**body["areas"][0], "score": 0.9}]}, {"date": "2025-04-02"}):
                 self.assertEqual(c.post("/api/area-forecast/runs", json=bad, headers={"X-Ingest-Token": "s3cret"}).status_code, 422)
 
+    def test_without_a_forecast_folder_the_post_is_kept_in_the_database(self):
+        from sqlalchemy import text
+        from app.database.session import engine, init_db
+        init_db()
+        body = day("2099-01-02", mode="live")
+        try:
+            with patch.dict(os.environ, {"FIRE_FORECAST_DIR": ""}), patch.object(area_forecast.risk_settings, "ingest_token", return_value="s3cret"):
+                c = TestClient(self.app)
+                for chance in (0.5, 0.7):   # a rerun replaces the day
+                    body["areas"][0]["chance"] = chance
+                    self.assertEqual(c.post("/api/area-forecast/runs", json=body, headers={"X-Ingest-Token": "s3cret"}).status_code, 200)
+                self.assertEqual(self.client().get("/api/area-forecast/dates").json(), {"dates": ["2099-01-02"], "latest": "2099-01-02", "mode": "live"})
+                self.assertEqual(self.client().get("/api/area-forecast/2099-01-02").json()["areas"][0]["chance"], 0.7)
+        finally:
+            with engine.begin() as db:
+                db.execute(text("DELETE FROM resq_area_forecasts WHERE forecast_date = '2099-01-02'"))
+
     def test_posting_is_off_when_no_shared_secret_is_set(self):
         with patch.object(area_forecast.risk_settings, "ingest_token", return_value=""):
             self.assertEqual(TestClient(self.app).post("/api/area-forecast/runs", json=day("2025-04-01"), headers={"X-Ingest-Token": "x"}).status_code, 404)
 
     def test_the_replay_days_shipped_with_the_code_are_the_default(self):
+        from app.database.session import init_db
+        init_db()
         with patch.dict(os.environ, {"FIRE_FORECAST_DIR": ""}):
             self.assertTrue(len(area_forecast._dates()) >= 1)
 

@@ -59,15 +59,16 @@ class JobTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as w:
             runs = os.path.join(w, "runs"); levels = os.path.join(w, "levels.json"); json.dump(LEVELS, open(levels, "w"))
             cells = pd.DataFrame({"cell_id": list(range(4)) + list(range(10, 14)), "lat": [20.1, 20.2, 20.1, 20.2, 21.1, 21.2, 21.1, 21.2], "lon": [85.1, 85.1, 85.2, 85.2, 85.6, 85.6, 85.7, 85.7]}); cells.to_parquet(os.path.join(w, "cells.parquet"))
-            for d, issued, (a, b) in (("2025-03-15", "2025-03-14", (0.9, 0.01)), ("2025-03-16", "2025-03-15", (0.5, 0.01))):
+            for d, issued, (a, b) in (("2025-03-14", "2025-03-13", (0.9, 0.01)), ("2025-03-15", "2025-03-14", (0.5, 0.01)), ("2025-03-17", "2025-03-16", (0.5, 0.01))):
                 rd = os.path.join(runs, issued); os.makedirs(rd); sc = scores(a, b); sc.to_parquet(os.path.join(rd, "scores.parquet"))
                 json.dump({"forecast_date": d, "model_id": "m", "model_version": "1", "issued_at": issued + "T05:00:00+00:00", "status": "complete", "coverage": {}, "degraded": [], "mode": "live"}, open(os.path.join(rd, "run.json"), "w"))
             pd.DataFrame({"cell_id": [1], "date": [pd.Timestamp("2025-03-15")], "forest": [True]}).to_parquet(os.path.join(w, "fire.parquet"))
-            first = J.make(os.path.join(runs, "2025-03-14"), os.path.join(w, "cells.parquet"), os.path.join(w, "fire.parquet"), levels)
+            first = J.make(os.path.join(runs, "2025-03-13"), os.path.join(w, "cells.parquet"), os.path.join(w, "fire.parquet"), levels)
             self.assertNotIn("yesterday", first)
-            second = J.make(os.path.join(runs, "2025-03-15"), os.path.join(w, "cells.parquet"), os.path.join(w, "fire.parquet"), levels)
-            self.assertEqual(second["yesterday"], {"date": "2025-03-15", "areas_with_fire": 1, "in_high_or_extreme": 1, "areas_rated_high_or_extreme": 1, "of_those_with_fire": 1})
-            self.assertTrue(os.path.isfile(os.path.join(runs, "2025-03-15", "area_forecast.json")))
+            J.make(os.path.join(runs, "2025-03-14"), os.path.join(w, "cells.parquet"), os.path.join(w, "fire.parquet"), levels)
+            later = J.make(os.path.join(runs, "2025-03-16"), os.path.join(w, "cells.parquet"), os.path.join(w, "fire.parquet"), levels)
+            self.assertEqual(later["yesterday"], {"date": "2025-03-15", "areas_with_fire": 1, "in_high_or_extreme": 1, "areas_rated_high_or_extreme": 1, "of_those_with_fire": 1})
+            self.assertTrue(os.path.isfile(os.path.join(runs, "2025-03-16", "area_forecast.json")))
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ def _fetch_type(code: str, today) -> list[dict] | None:
 
 
 @router.get('/news')
-def news(user: dict = Depends(require_roles(*ROLES))) -> dict:  # noqa: B008
+def news(user: dict = Depends(require_roles(*ROLES, 'citizen'))) -> dict:  # noqa: B008  official public alerts, so citizens read them too
     del user
     if _cache['body'] and time.time() - _cache['at'] < CACHE_S:
         return _cache['body']
@@ -76,8 +76,8 @@ def news(user: dict = Depends(require_roles(*ROLES))) -> dict:  # noqa: B008
         raise HTTPException(status_code=502, detail='Disaster alerts are not available right now')
     items = sorted({e['id']: e for r in results if r for e in r}.values(), key=lambda e: e['updated'], reverse=True)
     body = {'items': items, 'fetched_at': now.isoformat(), 'partial': any(r is None for r in results), 'source': 'GDACS'}
-    if not body['partial']:  # a half answer is asked for again next time
-        _cache.update(at=time.time(), body=body)
+    # a half answer is asked for again after a minute, not on every page view while the source is struggling
+    _cache.update(at=time.time() - (CACHE_S - 60 if body['partial'] else 0), body=body)
     return body
 
 
