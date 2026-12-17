@@ -1,5 +1,5 @@
 """Area forecast: the chance that a fire is detected in each forest area (about 55 km) tomorrow, with a level, what is usual for the week, and the places to look at.
-Serves the forecasts the daily job posts (forecast/live/area_forecast.py). They are kept in the database (resq_area_forecasts), because a read-only deployment has no disk.
+Serves the forecasts the daily job posts (forecast/live/area_forecast.py). They are kept in the database (resq_area_forecasts), because a read-only deployment has no disk (redeployed 2026-12-17: the earlier build was skipped by the backend ignore step).
 With FIRE_FORECAST_DIR set they are <date>.json files there instead. With nothing posted: runtime_data/area_forecast, else the replay days shipped with the code (app/area_forecast_data, mode "replay").
 Only chances and levels are served, never model scores. A person sees the areas inside their community (rangers) or their states (everyone else); an admin sees all."""
 import hmac
