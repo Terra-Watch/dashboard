@@ -123,6 +123,13 @@ def init_db() -> None:
                     body JSONB NOT NULL,
                     received_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 )""",
+                """CREATE TABLE IF NOT EXISTS resq_spread_files (
+                    run TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    body JSONB NOT NULL,
+                    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (run, name)
+                )""",
                 """CREATE TABLE IF NOT EXISTS resq_access_requests (
                     id SERIAL PRIMARY KEY,
                     name TEXT NOT NULL,

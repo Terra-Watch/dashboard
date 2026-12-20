@@ -22,10 +22,11 @@ test('every forest cell an area owns lies inside the area cell box (18 Feb 2025,
   }
 });
 
-test('forest cells carry the level of their area; cells outside every area are level none', () => {
+test('forest cells carry the level of their area; cells outside every area are unscored, never none', () => {
   const fc = forestByArea(forest, day.areas), level = new Map(day.areas.map(a => [a.id, a.level]));
-  for (const f of fc.features) assert.equal(f.properties.level, f.properties.area === -1 ? 'none' : level.get(f.properties.area as number));
+  for (const f of fc.features) assert.equal(f.properties.level, f.properties.area === -1 ? 'unscored' : level.get(f.properties.area as number));
   assert.ok(fc.features.some(f => f.properties.area === -1), 'the known gap: a few forest cells have no area');
+  assert.ok(forestByArea(forest, []).features.every(f => f.properties.level === 'none'), 'with nothing rated nothing is greyed');
 });
 
 test('area frames and level words: id on the feature and in the properties', () => {

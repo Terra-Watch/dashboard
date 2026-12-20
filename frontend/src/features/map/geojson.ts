@@ -90,13 +90,13 @@ export function areaOfCell(cell: string, areas: readonly GroundArea[]): GroundAr
   return areas.find(a => lo >= a.bbox[0] - 1e-6 && lo < a.bbox[2] - 1e-6 && la >= a.bbox[1] - 1e-6 && la < a.bbox[3] - 1e-6);
 }
 
-/** Forest land of every area, tagged with the area's level. A cell no area covers keeps level none. */
+/** Forest land of every area, tagged with the area's level. A cell no area covers is `unscored`, not `none`: it was never rated. With no areas at all nothing is being rated, and every cell is plain `none`. */
 export function forestByArea(cells: ForestCells, areas: readonly GroundArea[]): GroundFeatureCollection {
   return {
     type: 'FeatureCollection',
     features: Object.entries(cells).map(([cell, rings]) => {
       const a = areaOfCell(cell, areas);
-      return { type: 'Feature' as const, geometry: { type: 'MultiPolygon', coordinates: rings.map(r => [r]) }, properties: { cell, level: a ? a.level : 'none', area: a ? a.id : -1, reliable: a ? a.reliable ?? true : true } };
+      return { type: 'Feature' as const, geometry: { type: 'MultiPolygon', coordinates: rings.map(r => [r]) }, properties: { cell, level: a ? a.level : areas.length ? 'unscored' : 'none', area: a ? a.id : -1, reliable: a ? a.reliable ?? true : true } };
     }),
   };
 }

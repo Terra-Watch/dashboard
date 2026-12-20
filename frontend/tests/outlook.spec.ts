@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { inMode, json, signedInAs, type Mode } from './helpers';
 
 // Phase 7, the Spread outlook (concept A `&screen=spread`). Kind: browser integration, the API mocked from the shipped replay run; the map is the 2D sheet (the hermetic default),
-// paints and sources are read from `window.__twMap` (dev server only). The outlook is a ranking: no time, no chance. Archived fires only, never shown as live.
+// paints and sources are read from `window.__twMap` (dev server only). The outlook is a ranking: no time, no chance. Archived fires are never shown as live; live runs are tested at the end.
 const RUN = '../backend/app/fire_spread_data/replay-outlook-20250304T1941';
 const events = JSON.parse(readFileSync(`${RUN}/events.json`, 'utf8'));
 const skill = JSON.parse(readFileSync(`${RUN}/skill.json`, 'utf8'));
@@ -43,7 +43,7 @@ test.describe('Spread outlook on a desk (control room)', () => {
     const bands = reading(page).getByRole('table', { name: 'Three bands, ranked' });
     for (const [word, km] of [['Most likely', '6.7'], ['Likely', '13.3'], ['Possible', '26.6']]) await expect(bands.getByRole('row').filter({ hasText: word }).filter({ hasText: `${km} km²` })).toHaveCount(1);
     await expect(reading(page)).toContainText('Bommaganahalli lies in the lowest band, 2.8 km south of the fire.');
-    await expect(reading(page)).toContainText('About 2,430 people live in the top band');
+    await expect(reading(page)).toContainText('About 850 people live in the top band');
     const text = (await reading(page).innerText()).toLowerCase();
     for (const word of ['hour', 'minutes', 'arrive', 'probability', 'chance of']) expect(text, `reading must not say "${word}"`).not.toContain(word);
     await expect(page.locator('main#stage').getByText(/\d+\s?%/)).toHaveCount(0);   // nothing on the map screen is drawn as a percentage
@@ -160,3 +160,44 @@ for (const mode of ['day', 'night', 'sun'] as Mode[]) {
     });
   }
 }
+
+test.describe('Spread outlook with a live run (control room)', () => {
+  test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); await signedInAs(page, 'incident_commander', 'Lead Rao'); });
+  // the shipped replay fires reshaped as a live run: what the job posts has no burned file and no per-fire check
+  const liveRun = (fires: unknown[], at = new Date().toISOString()) => ({ ...events, mode: 'live', at, fires, skill });
+  const asLive = events.fires.map((f: { horizons: Record<string, object> }) => ({ ...f, check: undefined, degraded: ['sentinel2'], horizons: { '48': { ...f.horizons['48'], burned_file: undefined } } }));
+  async function live(page: Page, run: object) {
+    await mock(page);
+    await page.route(/\/api\/fire-spread\/runs\/latest/, r => r.fulfill(json(r.request().url().includes('mode=replay') ? { ...events, skill } : run)));
+  }
+
+  test('an active fire is marked live, with no burned toggle, and the examples are one press away', async ({ page }) => {
+    await live(page, liveRun(asLive)); await page.goto('/ops/outlook');
+    await expect(reading(page)).toContainText('Active fire · detected');
+    await expect(reading(page)).toContainText('must check before acting on it');
+    await expect(reading(page)).toContainText('ranked without it');
+    await expect(reading(page)).toContainText('likely to do worse');
+    await expect(page.locator('#ctx .chips')).toContainText('live run');
+    await expect(page.locator('#ctx .chips .replay')).toHaveCount(0);
+    await expect(reading(page).getByRole('button', { name: 'What burned, 48 h after' })).toHaveCount(0);
+    await reading(page).getByRole('button', { name: 'Show archived examples' }).click();
+    await expect(page.locator('#ctx .chips .replay')).toContainText('REPLAY');
+    await expect(reading(page)).not.toContainText('likely to do worse');
+    await reading(page).getByRole('button', { name: 'Back to active fires' }).click();
+    await expect(page.locator('#ctx .chips')).toContainText('live run');
+  });
+
+  test('no active fire says so without calling it all clear', async ({ page }) => {
+    await live(page, liveRun([])); await page.goto('/ops/outlook');
+    await expect(reading(page)).toContainText('No active fire in your area needs an outlook');
+    await expect(reading(page)).toContainText('This is not an all-clear');
+    await reading(page).getByRole('button', { name: 'Show archived examples' }).click();
+    await expect(page.locator('#ctx .chips .replay')).toContainText('REPLAY');
+  });
+
+  test('an old live run is marked old', async ({ page }) => {
+    await live(page, liveRun(asLive, '2026-01-01T00:00:00Z')); await page.goto('/ops/outlook');
+    await expect(page.locator('#ctx .chips')).toContainText('old run');
+    await expect(page.getByText('No newer run has arrived.')).toBeVisible();
+  });
+});

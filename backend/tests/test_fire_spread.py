@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -115,6 +116,57 @@ class FireSpreadTests(unittest.TestCase):
     def test_no_run_gives_a_plain_404(self):
         with tempfile.TemporaryDirectory() as empty, patch.dict(os.environ, {"FIRE_SPREAD_DIR": empty}):
             self.assertEqual(self.client().get("/api/fire-spread/runs/latest").status_code, 404)
+
+    def test_the_live_job_posts_files_then_events_and_the_run_is_served(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"FIRE_SPREAD_DIR": root, "SPREAD_INGEST_TOKEN": "t0ken"}):
+            c, run, h = self.client(), "live-outlook-20270210T1030", {"X-Ingest-Token": "t0ken"}
+            empty = {"type": "FeatureCollection", "features": []}
+            events = {"run": run, "mode": "live", "at": "2026-02-10 10:30:00+00:00", "skill": {"own": 1}, "note": "ranking",
+                      "fires": [{"event": "live-1", "lat": UK[0], "lon": UK[1], "horizons": {"48": {}}, "n_detections": 4, "first_detection": "2027-02-10 08:00:00+00:00"}]}
+            self.assertEqual(c.post("/api/fire-spread/runs", json=events).status_code, 403)                          # no token
+            self.assertEqual(c.post("/api/fire-spread/runs", json=events, headers=h).status_code, 422)               # files not there yet
+            files = f"/api/fire-spread/runs/{run}/files"
+            self.assertEqual(c.post(files, json={"../x.geojson": empty}, headers=h).status_code, 422)
+            self.assertEqual(c.post(files, json={"live-1_48h.geojson": {"features": [{"properties": {"score": 0.4}}]}}, headers=h).status_code, 422)
+            self.assertEqual(c.post("/api/fire-spread/runs/replay-20250312T1200/files", json={"a1_48h.geojson": empty}, headers=h).status_code, 422)      # archived runs cannot be written
+            self.assertEqual(c.post(files, json={"live-1_48h.geojson": empty, "live-1_pixels.geojson": empty}, headers=h).status_code, 200)
+            fire = events["fires"][0]
+            for wrong in ({"at": "2999-01-01 00:00:00+00:00"}, {"at": "soon"}, {"fires": [{**fire, "lat": "north"}]}, {"unranked": [{"lat": 91, "lon": 0}]}):
+                self.assertEqual(c.post("/api/fire-spread/runs", json={**events, **wrong}, headers=h).status_code, 422, wrong)
+            events.update(skipped=[{"event": "x"}], unranked=[{"lat": UK[0], "lon": UK[1]}, {"lat": OD[0], "lon": OD[1]}], not_ranked=2)
+            self.assertEqual(c.post("/api/fire-spread/runs", json=events, headers=h).status_code, 200)
+            with patch.object(fire_spread, "ranger_communities", return_value=None), patch.object(fire_spread, "user_scopes", return_value={"UK"}):
+                scoped = self.client("range_officer").get("/api/fire-spread/runs/latest").json()
+            self.assertEqual((scoped["not_ranked"], "skipped" in scoped, "unranked" in scoped), (1, False, False))     # only the person's own area is counted
+            body = c.get("/api/fire-spread/runs/latest").json()
+            self.assertEqual((body["mode"], body["skill"]), ("live", {"own": 1}))
+            self.assertEqual(c.get(f"/api/fire-spread/{run}/live-1/48").status_code, 200)
+            self.assertEqual(c.get(f"/api/fire-spread/{run}/live-1/burned/48").status_code, 404)
+            self.assertEqual(c.get("/api/fire-spread/runs/latest?mode=replay").status_code, 404)
+
+    def test_a_live_run_is_kept_in_the_database_when_there_is_no_run_folder(self):
+        from sqlalchemy import text
+        from app.database.session import engine, init_db
+        try:
+            init_db()
+        except Exception as e:
+            self.skipTest(f"no database: {type(e).__name__}")
+        run, h = "live-outlook-20000101T0000", {"X-Ingest-Token": "t0ken"}
+        events = {"run": run, "mode": "live", "at": str(datetime.now(timezone.utc)), "skill": {"own": 1}, "note": "ranking", "fires": []}
+        with patch.dict(os.environ, {"FIRE_SPREAD_DIR": "", "SPREAD_INGEST_TOKEN": "t0ken"}):
+            try:
+                c = self.client()
+                self.assertEqual(c.post("/api/fire-spread/runs", json=events, headers=h).status_code, 200)
+                self.assertEqual(c.get("/api/fire-spread/runs/latest").json()["run"], run)
+                with patch.object(fire_spread, "_db", side_effect=AssertionError("the examples need no database")):
+                    self.assertEqual(c.get("/api/fire-spread/runs/latest?mode=replay").json()["mode"], "replay")
+            finally:
+                with engine.begin() as db:
+                    db.execute(text("DELETE FROM resq_spread_files WHERE run = :r"), {"r": run})
+
+    def test_without_a_token_the_ingest_route_does_not_exist(self):
+        with patch.dict(os.environ, {"SPREAD_INGEST_TOKEN": ""}):
+            self.assertEqual(self.client().post("/api/fire-spread/runs", json={}, headers={"X-Ingest-Token": "x"}).status_code, 404)
 
 
 if __name__ == "__main__":

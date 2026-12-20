@@ -7,7 +7,7 @@ const ORIGIN = 'https://terra-watch.example';
 const MODES: MapMode[] = ['day', 'night', 'sun'];
 // docs/redesign/v2/concept-a.html L536-595, in drawing order
 const CONCEPT_IDS = ['bg', 'cr', 'lc-farm', 'lu-farm', 'lc-grass', 'lu-scrub', 'lc-wood', 'lu-wood', 'lu-urban', 'lc-urban', 'hs', 'lake', 'river', 'forest-tint', 'forest-pat', 'contour', 'forest-edge', 'roads-case', 'roads', 'track',
-  't-forest', 't-forest-edge', 't-ctr-r', 't-ctr-f', 't-tint', 't-over', 't-b-fill', 't-b-tint', 't-b-edge', 't-burn', 't-burn-edge', 't-start', 't-look-fill', 't-look',
+  't-forest', 't-forest-edge', 't-ctr-r', 't-ctr-f', 't-tint', 't-over', 'forest-unscored', 't-b-fill', 't-b-tint', 't-b-edge', 't-burn', 't-burn-edge', 't-start', 't-look-fill', 't-look',
   'area-hit', 'area-lv-case', 'area-lv', 'area-edge', 'look', 'band-fill', 'band-pat', 'band-edge', 'burned-pat', 'burned-edge', 'start', 'start-edge', 'rtt-poke', 'look-fill', 'cut', 'cut-hi',
   't-ctr-lab', 't-ctr-lab-f', 't-vil', 't-town', 't-word', 'vil', 'town', 'word'];
 const paintOf = (mode: MapMode, id: string, name: string, st: StyleState = defaultState('3d')) => { const hit = styleProps(mode, st).find(p => p[0] === id && p[2] === name); assert.ok(hit, `${id} ${name}`); return hit[3]; };

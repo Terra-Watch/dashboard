@@ -78,7 +78,7 @@ def build(day, scores, levels, places=None, cell_names=None, previous=None, dete
     out = {"date": str(day.date()), "mode": mode, "issued_at": issued_at or datetime.now(timezone.utc).isoformat(), "levels": lv, "actions": levels["actions"], "label": levels["label"], "calibration_version": levels["version"],
            "model": model or {}, "week_of_year": week, "areas": areas,
            "summary": {k: sum(1 for a in areas if a["level"] == k) for k in LEVEL_ORDER}, "areas_scored": len(areas),
-           "note": "A chance that a fire is detected in the area tomorrow (new or continuing), from a model checked on 2024 and 2025. It does not say where inside the area, how big, or how long. Fires already burning come from satellite detections."}
+           "note": "A chance that a fire is detected in the area on the forecast day (new or continuing), from a model checked on 2024 and 2025. It does not say where inside the area, how big, or how long. Fires already burning come from satellite detections."}
     if detected is not None:
         hit = set(s.loc[s.cell_id.isin(set(detected.cell_id)), "block"].astype(int)); rated = {a["id"]: a for a in areas}; flagged = [a for a in areas if a["level"] in ("high", "extreme")]
         out["outcome"] = {"areas_with_fire": len(hit), "in_high_or_extreme": sum(1 for b in hit if b in rated and rated[b]["level"] in ("high", "extreme")), "areas_rated_high_or_extreme": len(flagged),

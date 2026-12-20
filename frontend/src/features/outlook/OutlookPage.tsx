@@ -1,5 +1,6 @@
-// The Spread outlook screen (BUILD_SPEC.md phase 7, concept A L1039-1065): an archived fire, the three ranked bands drawn at once as dot stipple on the natural map,
-// the reading on the right, the ground section along the main direction. It is a ranking, never a time or a chance, and it is replay only: never shown as live.
+// The Spread outlook screen (BUILD_SPEC.md phase 7, concept A L1039-1065): one fire, the three ranked bands drawn at once as dot stipple on the natural map,
+// the reading on the right, the ground section along the main direction. It is a ranking, never a time or a chance. A live run (mode "live") shows fires burning now;
+// the archived examples stay one press away and are always marked REPLAY.
 // Control room only: there is no route to it for a range officer (a drawn edge can be read as safe ground).
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -18,7 +19,7 @@ import { cutEnd } from '../map/marks';
 import { legKm, type LonLat, type SectionMark, type SectionPoint, type Skin } from '../map/section';
 import type { GroundKey, ViewMode } from '../map/style';
 import { useTt } from '../forecast/tt';
-import { BAND_ORDER, bandAt, bandWords, burnedAt, checkLine, destination, fireTitle, type Run, type RunGeo } from '../firespread/model';
+import { BAND_ORDER, bandAt, bandWords, burnedAt, checkLine, destination, fireTitle, isStale, type Run, type RunGeo } from '../firespread/model';
 
 const GroundSection = lazy(() => import('../map/GroundSection'));
 const LAYER_ITEMS: GroundKey[] = ['water', 'roads', 'contours', 'cut'];   // Forecast levels, Level words and Stations are not drawn on this screen
@@ -40,7 +41,8 @@ export function OutlookPage() {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ViewMode>('3d');
   const [map, setMap] = useState<{ flyTo(o: object): void } | null>(null);
-  const run = useQuery({ queryKey: ['fire-spread', 'latest'], retry: false, queryFn: () => api<Run>('/api/fire-spread/runs/latest') });
+  const [examples, setExamples] = useState(false);
+  const run = useQuery({ queryKey: ['fire-spread', 'latest', examples], retry: false, refetchInterval: 10 * 60_000, queryFn: () => api<Run>(`/api/fire-spread/runs/latest${examples ? '?mode=replay' : ''}`) });
   const fires = useMemo(() => run.data?.fires ?? [], [run.data]);   // shortcut: the run's own order (the Karnataka example first), not sorted by detections
   const fire = fires.find(f => f.event === event) ?? fires[0];
   const base = run.data && fire ? `/api/fire-spread/${run.data.run}/${fire.event}` : null;
@@ -48,6 +50,9 @@ export function OutlookPage() {
   const hours = Math.max(0, ...Object.keys(fire?.horizons ?? {}).map(Number).filter(Number.isFinite)) || 48;
   const horizon = fire?.horizons?.[String(hours)];
   const replay = run.data?.mode === 'replay';
+  const live = run.data?.mode === 'live';
+  const stale = live && isStale(run.data!.at);
+  const showExamples = (on: boolean) => { setExamples(on); setEvent(null); setShowBurned(false); };
 
   const bands = useQuery({ queryKey: ['outlook', base, hours], enabled: !!base, retry: false, queryFn: () => api<RunGeo>(`${base}/${hours}`) });
   const start = useQuery({ queryKey: ['outlook', base, 'pixels'], enabled: !!base, retry: false, queryFn: () => api<RunGeo>(`${base}/pixels`) });
@@ -101,18 +106,23 @@ export function OutlookPage() {
   if (run.isLoading) reading = <Skeleton label={tt('outlook.loading', 'Loading the spread outlook')} />;
   else if (run.error instanceof ApiError && run.error.status === 404) reading = <StateReading eye={eye(tt('outlook.replay_word', 'replay'))} title={tt('outlook.none', 'No spread outlook is available yet')} lim={tt('outlook.none_lim', 'Nothing is shown in its place.')}>{tt('outlook.none_text', 'No archived run has been loaded on this server.')}</StateReading>;
   else if (run.error || !run.data) reading = <StateReading eye={eye(tt('outlook.replay_word', 'replay'))} title={tt('outlook.error', 'Spread outlook not loaded')} lim={tt('outlook.error_lim', 'No older outlook is shown in its place.')} actions={<Btn pri onClick={() => void run.refetch()}>{tt('forecast.try_again', 'Try again')}</Btn>}>{tt('outlook.error_text', 'The server did not answer.')}</StateReading>;
+  else if (!fire && live) reading = <StateReading eye={eye(tt('outlook.live_word', 'live'))} title={tt('outlook.live_none', 'No active fire in your area needs an outlook')} lim={tt('outlook.live_none_lim', 'This is not an all-clear. The live outlook covers only Karnataka and Tamil Nadu, and only fires with at least 3 satellite detections.')} actions={<Btn onClick={() => showExamples(true)}>{tt('outlook.show_examples', 'Show archived examples')}</Btn>}>{tt('outlook.live_checked', 'Checked {{when}}.', { when: dayTime(run.data.at) })}</StateReading>;
   else if (!fire) reading = <StateReading eye={eye(tt('outlook.replay_word', 'replay'))} title={tt('outlook.no_fires', 'No fires in this run')} lim={tt('outlook.none_lim', 'Nothing is shown in its place.')}>{tt('outlook.no_fires_text', 'The run holds no archived fire to rank.')}</StateReading>;
   else {
     const s = horizon?.summary, aff = horizon?.affected, st = aff?.nearest_settlement ?? null, top = aff?.bands['3'];
     reading = (
       <>
-        <Head eye={`${tt('outlook.archived', 'Archived fire')} · ${tt('outlook.replay_word', 'replay')} · ${tt('outlook.detected', 'detected')} ${dayTime(fire.first_detection)}`}
-          title={s ? tt('outlook.more_likely', 'More likely toward the {{where}}', { where: pointWords(s.bearing_deg) }) : tt('outlook.no_summary', 'No summary for this fire')}
+        <Head eye={`${live ? tt('outlook.active', 'Active fire') : `${tt('outlook.archived', 'Archived fire')} · ${tt('outlook.replay_word', 'replay')}`} · ${tt('outlook.detected', 'detected')} ${dayTime(fire.first_detection)}`}
+          title={s ? (live ? tt('outlook.ranks_higher', 'Ranked higher toward the {{where}}', { where: pointWords(s.bearing_deg) }) : tt('outlook.more_likely', 'More likely toward the {{where}}', { where: pointWords(s.bearing_deg) })) : tt('outlook.no_summary', 'No summary for this fire')}
           peek={tt('outlook.peek', 'Next 1 to 2 days · a ranking, not a time')} />
-        <Block label={tt('outlook.where_h', 'Where it was more likely to spread')}>
+        <Block label={live ? tt('outlook.where_live_h', 'Where it is more likely to spread') : tt('outlook.where_h', 'Where it was more likely to spread')}>
+          {live && <p className="lim">{tt('outlook.issued', 'Outlook made {{when}}, from detections up to {{last}}. Recently burned ground may be missing: the satellite burned-area map is about two and a half months behind. A range officer or crew must check before acting on it.', { when: dayTime(run.data.at), last: dayTime(fire.last_detection) })}</p>}
+          {live && !!run.data.not_ranked && <Lim>{tt('outlook.not_ranked', '{{n}} more active fires have no outlook in this run. See the Fires page for every fire.', { n: run.data.not_ranked })}</Lim>}
+          {live && fire.degraded?.includes('sentinel2') && <Lim>{tt('outlook.no_s2', 'No clear recent satellite picture of the vegetation here; ranked without it.')}</Lim>}
           {s && <p>{tt('outlook.where_text', 'Next 1 to 2 days, through {{ground}} with {{share}} % {{cover}} cover, on slopes of about {{slope}}°. The section X–X′ runs along that direction.', { ground: GROUND[s.cover], share: Math.round(s.cover_share * 100), cover: COVER[s.cover], slope: Math.round(s.slope_deg) })}</p>}
           <Lim>{tt('outlook.rank_lim', 'A ranking of the cells within 8 km. Not a chance, not an arrival time, and not an edge the fire will stop at.')} {tt('outlook.detections', '{{count}} satellite detections.', { count: fire.n_detections })}</Lim>
-          <Lim>{tt('outlook.examples_lim', '{{n}} archived fires from 2025 are shown, picked to show how to read the outlook. They are examples, not a random sample. For a fire burning now, see', { n: fires.length })} <Link to="/ops/fires">{tt('outlook.to_fires', 'Fires')}</Link>.</Lim>
+          {replay && <Lim>{tt('outlook.examples_lim', '{{n}} archived fires from 2025 are shown, picked to show how to read the outlook. They are examples, not a random sample. For a fire burning now, see', { n: fires.length })} <Link to="/ops/fires">{tt('outlook.to_fires', 'Fires')}</Link>.</Lim>}
+          {(live || examples) && <Btn onClick={() => showExamples(!examples)}>{examples ? tt('outlook.back_live', 'Back to active fires') : tt('outlook.show_examples', 'Show archived examples')}</Btn>}
         </Block>
         {aff && (
           <Block label={tt('outlook.bands_h', 'Three bands, ranked')}>
@@ -130,10 +140,11 @@ export function OutlookPage() {
             {aff.road_names.length > 0 && <p>{tt('outlook.roads_in', 'Roads in the bands')}: {aff.road_names.join(', ')}.</p>}
             <Lim>{tt('outlook.osm_note', 'Places and roads are from OpenStreetMap, fetched when the run was made. Coverage is thin in many forest areas, so an empty list does not mean nobody lives there.')}</Lim>
           </Block>)}
-        <Block label={tt('outlook.check_h', 'Check against what burned')}>
+        <Block label={live ? tt('outlook.check_live_h', 'How it did on past fires') : tt('outlook.check_h', 'Check against what burned')}>
           {replay && horizon?.burned_file && <Toggle label={tt('outlook.burned_toggle', 'What burned, {{h}} h after', { h: hours })} pressed={showBurned} onChange={setShowBurned} />}
-          <p className="lim" id="checkLine" style={{ marginTop: 6 }}>{checkLine(showBurned && !!fire.check, fire.check, run.data.skill?.check, tt)}</p>
+          {replay && <p className="lim" id="checkLine" style={{ marginTop: 6 }}>{checkLine(showBurned && !!fire.check, fire.check, run.data.skill?.check, tt)}</p>}
           {skill && <Lim>{tt('outlook.skill', 'On {{cases}} fires from 2025 that the model had never seen, its top cells overlapped what burned {{ratio}} times as often as simply choosing the cells nearest the fire ({{model}} % against {{base}} %).', { cases: skill.cases, ratio: (skill.model_iou / skill.baseline_iou).toFixed(1), model: Math.round(skill.model_iou * 100), base: Math.round(skill.baseline_iou * 100) })}</Lim>}
+          {live && skill && <Lim>{tt('outlook.live_skill_lim', 'Those figures were measured with up-to-date burned-area maps. A live run gets a map about two and a half months old, so it is likely to do worse.')}</Lim>}
           <Lim>{tt('outlook.truth_lim', 'Wind is not used; it did not improve the ranking in testing. What burned is a satellite burned-area map, not a field-checked perimeter.')}</Lim>
           <Note>{tt('outlook.control_note', 'Shown to the control room only. A range officer\'s phone never shows spread outlines: a drawn edge can be read as safe ground.')}</Note>
         </Block>
@@ -154,14 +165,14 @@ export function OutlookPage() {
   };
   const chips = run.data ? (
     <>
-      <span className="chip">{tt('outlook.chip', 'Outlook')} <b>{replay ? tt('outlook.chip_replay', 'replay run') : tt('outlook.chip_run', 'run')}</b></span>
+      <span className="chip">{tt('outlook.chip', 'Outlook')} <b>{replay ? tt('outlook.chip_replay', 'replay run') : stale ? tt('outlook.chip_old', 'old run') : tt('outlook.chip_live', 'live run')}</b></span>
       {replay && <span className="chip replay"><b>REPLAY</b><span> {tt('forecast.chip_archive', '2025 archive')}</span></span>}
     </>) : null;
   const ctx = fires.length > 1 ? (
     <select className="tbtn" aria-label={tt('outlook.fire_pick', 'Fire')} value={fire?.event ?? ''} onChange={e => { setEvent(e.target.value); setShowBurned(false); }}>
       {fires.map(f => <option key={f.event} value={f.event}>{fireTitle(f, tt)}{f.state ? ` · ${f.state}` : ''}</option>)}
     </select>) : null;
-  const meta = fire ? `${tt('outlook.archived', 'Archived fire')} ${fireTitle(fire, tt)} · ${dayOnly(fire.first_detection)} · ${replay ? tt('outlook.replay_only', 'replay only, the live outlook is not running') : ''}` : undefined;
+  const meta = fire ? `${live ? tt('outlook.active', 'Active fire') : tt('outlook.archived', 'Archived fire')} ${fireTitle(fire, tt)} · ${dayOnly(fire.first_detection)}${replay ? ` · ${examples ? tt('outlook.replay_word', 'replay') : tt('outlook.replay_only', 'replay only, the live outlook is not running')}` : ''}` : undefined;
   const failed = run.isError && !(run.error instanceof ApiError && run.error.status === 404);
 
   return (
@@ -169,7 +180,8 @@ export function OutlookPage() {
       <ShellSlots ctx={ctx} chips={chips} meta={meta} loading={run.isLoading}
         reading={<Sheet open={open} onOpenChange={setOpen} section={phone ? section : undefined}><Reading contentKey={fire?.event ?? 'state'}>{reading}</Reading></Sheet>} section={section} />
       <MapView label={tt('outlook.map', 'Likely next areas around the selected fire')} className="h-full w-full !border-0" ground={ground} bounds={null}
-        onMapReady={m => setMap(m as unknown as { flyTo(o: object): void })} onViewChange={setView} layerItems={LAYER_ITEMS} markers={markers} mapKey={mapKey} bannerOn={failed} />
+        onMapReady={m => setMap(m as unknown as { flyTo(o: object): void })} onViewChange={setView} layerItems={LAYER_ITEMS} markers={markers} mapKey={mapKey} bannerOn={failed || stale} />
+      {stale && !failed && <Banner kind="offline"><b>{tt('outlook.old_banner', 'Old outlook, made {{when}}.', { when: dayTime(run.data!.at) })}</b> {tt('outlook.old_lim', 'No newer run has arrived. The fire may have moved.')}</Banner>}
       {failed && <Banner kind="error"><b>{tt('outlook.error_banner', 'The spread outlook could not be loaded.')}</b> {tt('outlook.error_lim', 'No older outlook is shown in its place.')}</Banner>}
     </>
   );

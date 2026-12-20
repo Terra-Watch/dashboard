@@ -4,10 +4,10 @@ export type Place = { name: string; kind: string; band: number; distance_km: num
 export type Affected = { bands: Record<string, BandFacts>; places: { by_band: Record<string, Record<string, number>> }; nearest_settlement: Place | null; roads_in_bands: number; road_names: string[]; models: number };
 export type Horizon = { file: string; burned_file?: string; places_file?: string; roads_file?: string; cells_scored: number; bands: Record<string, number>; summary?: Summary; affected?: Affected };
 export type Check = { burned_km2: number; top_band_km2: number; top_band_capture: number; top_band_precision: number; nearest_capture: number; three_bands_km2: number; three_bands_capture: number };
-export type Fire = { check?: Check; place?: { name: string; kind: string; distance_km: number; bearing: string } | null; event: string; lat: number; lon: number; state?: string; n_detections: number; first_detection: string; last_detection: string; frp_sum: number; horizons?: Record<string, Horizon> };
+export type Fire = { check?: Check; place?: { name: string; kind: string; distance_km: number; bearing: string } | null; event: string; lat: number; lon: number; state?: string; n_detections: number; first_detection: string; last_detection: string; frp_sum: number; horizons?: Record<string, Horizon>; degraded?: string[] };
 export type Overall = { fires: number; burned_km2_median: number; top_band_km2_median: number; top_band_capture_median: number; nearest_capture_median: number; share_capture_80: number; share_capture_under_30: number; share_better_than_nearest: number; three_bands_km2_median: number; three_bands_capture_median: number };
 export type Skill = { horizons: Record<string, { model_iou: number; baseline_iou: number; model_direction_auc: number; baseline_direction_auc: number; cases: number }>; source?: string; check?: Overall };
-export type Run = { run: string; mode: 'replay' | 'live'; at: string; model_tag?: string; outlook?: string; fires: Fire[]; note: string; skill: Skill | null };
+export type Run = { run: string; mode: 'replay' | 'live'; at: string; model_tag?: string; outlook?: string; fires: Fire[]; note: string; skill: Skill | null; not_ranked?: number };
 type Ring = Array<[number, number]>;
 type Geom = { type: string; coordinates: unknown };
 /** A run file as the backend serves it: a GeoJSON collection (bands carry `properties.band`). Drawn by the map as it is, never redrawn into other shapes. */
@@ -68,6 +68,10 @@ export function overallWords(o: Overall, t: T): string[] {
     t('outlook.all_three', 'The three bands together (about {{b3}} km²) covered {{c3}}% of what burned, but that area is several times what a typical fire burns, so it is a ranking and not a forecast of the burned area.', { b3: o.three_bands_km2_median, c3: pct(o.three_bands_capture_median) }),
   ];
 }
+
+/** A live run older than this is marked old: the job runs twice a day. */
+export const STALE_H = 36;
+export const isStale = (at: string, now: number = Date.now()): boolean => now - new Date(at.replace(' ', 'T')).getTime() > STALE_H * 3_600_000;
 
 /** The fire's name: the nearest named place ("near Bussapur"), else the coordinates. The state is a separate fact, never the place. */
 export function fireTitle(f: Pick<Fire, 'place' | 'lat' | 'lon'>, t: T): string {

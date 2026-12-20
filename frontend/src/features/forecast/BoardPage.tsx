@@ -94,7 +94,7 @@ export function BoardPage() {
   // ---- the ground: forest by area, area frames, words, the looks and the section line ----
   const cells = useForestShapes().data;
   const gAreas = useMemo<GroundArea[]>(() => (ready ? forecast!.areas : []).map(a => ({ id: a.id, bbox: a.bbox, level: a.level, name: a.name, reliable: a.reliable })), [ready, forecast]);
-  const levelOf = useCallback((lon: number, lat: number) => { if (!cells) return null; const k = forestAt(cells, lon, lat); return k === null ? null : areaOfCell(k, gAreas)?.level ?? 'none'; }, [cells, gAreas]);
+  const levelOf = useCallback((lon: number, lat: number) => { if (!cells) return null; const k = forestAt(cells, lon, lat); return k === null ? null : areaOfCell(k, gAreas)?.level ?? null; }, [cells, gAreas]);
 
   const path = useMemo<LonLat[] | null>(() => {
     if (!ready) return null;
@@ -193,7 +193,7 @@ export function BoardPage() {
     : !online && forecast ? <Banner kind="offline"><b>{tt('forecast.offline', 'Offline.')}</b> {tt('forecast.offline_text', 'Showing the forecast issued at {{time}} on {{date}}.', { time: hhmm(forecast.issued_at), date: shortDate(forecast.date) })}</Banner>
     : null;
 
-  const keyNote = ready ? tt('forecast.key_note', 'Chance a fire is detected in the area. Not where inside it, how big or how long.')
+  const keyNote = ready ? tt('forecast.key_note', 'Chance a fire is detected in the area. Not where inside it, how big or how long. Grey forest has no rating here.')
     : status === 'notissued' ? tt('forecast.key_none_notissued', 'No level is painted. {{day}} is not issued yet.', { day: dayWord }) : status === 'error' ? tt('forecast.key_none_error', 'No level is painted. The forecast did not load.') : status === 'loading' ? tt('forecast.key_none_loading', 'No level is painted. Loading.') : tt('forecast.key_none_nolive', 'No level is painted. No live forecast has been issued.');
   const mapKey = { title: tt('forecast.key_title', 'Forecast level · forest land'), rows: ready ? LEVELS.map(l => ({ mark: <Swatch key={l} kind={l} />, label: LEVEL_WORD[l], note: LEVEL_FROM[l] })) : [], note: keyNote, defaultOpen: !phone };
 

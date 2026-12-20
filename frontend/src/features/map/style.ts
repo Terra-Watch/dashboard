@@ -35,7 +35,7 @@ const V2 = { visibility: 'none' };
 const kinds = (...k: string[]) => ['in', ['get', 'kind'], ['literal', k]];
 const poly = { 'fill-antialias': false };
 const idx = ['==', ['get', 'level'], 1];   // maplibre-contour: level 1 is the major (index) line
-const notNone = ['!=', ['get', 'level'], 'none'];
+const notNone = ['!', ['in', ['get', 'level'], ['literal', ['none', 'unscored']]]];   // rated above None
 
 /** The layer list in drawing order (L536-595). Paints that depend on the mode or the screen are added by `styleProps`. */
 export const BASE_LAYERS: Layer[] = [
@@ -66,6 +66,7 @@ export const BASE_LAYERS: Layer[] = [
   { id: 't-ctr-f', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11, layout: V2, paint: { 'line-width': ['case', idx, 1.1, 0.45], 'line-opacity': 0.85 } },
   { id: 't-tint', type: 'fill', source: 'forest', filter: notNone, layout: V2, paint: poly },
   { id: 't-over', type: 'fill', source: 'forest', filter: notNone, layout: V2, paint: { 'fill-pattern': ['concat', 'o-', ['get', 'level']], 'fill-antialias': false } },
+  { id: 'forest-unscored', type: 'fill', source: 'forest', filter: ['==', ['get', 'level'], 'unscored'], paint: poly },   // grey over the forest, both views
   { id: 't-b-fill', type: 'fill', source: 'bands', layout: V2, paint: { 'fill-pattern': ['concat', 'p-band', ['to-string', ['get', 'band']]], 'fill-opacity': 0 } },
   { id: 't-b-tint', type: 'fill', source: 'bands', layout: V2, paint: { 'fill-opacity': 0 } },
   { id: 't-b-edge', type: 'line', source: 'bands', layout: V2, paint: { 'line-width': ['match', ['get', 'band'], 3, 2.4, 2, 1.4, 1], 'line-opacity': 0 } },
@@ -150,8 +151,9 @@ export function styleProps(mode: MapMode, st: StyleState): Prop[] {
   /* levels (paintLevels) */
   paint('forest-tint', 'fill-color', on ? lvMatch(0) : T.fland[0]);
   paint('forest-tint', 'fill-opacity', on
-    ? focus(['match', ['get', 'level'], 'none', T.fland[1], 'moderate', lv.moderate[2], 'high', lv.high[2], lv.extreme[2]], st)
+    ? focus(['match', ['get', 'level'], 'none', T.fland[1], 'unscored', T.fland[1], 'moderate', lv.moderate[2], 'high', lv.high[2], lv.extreme[2]], st)
     : T.fland[1] * (st.screen === 'around' || st.screen === 'stations' ? 0.9 : 0.8));
+  paint('forest-unscored', 'fill-color', T.town); paint('forest-unscored', 'fill-opacity', on ? 0.35 : 0);
   paint('forest-pat', 'fill-opacity', on ? focus(['match', ['get', 'level'], 'moderate', lv.moderate[3], 'high', lv.high[3], lv.extreme[3]], st, DIM.hatch) : 0);
   paint('area-lv', 'line-color', lvMatch(0)); paint('area-lv', 'line-opacity', on ? focus(1, st, DIM.frame) : 0); paint('area-lv', 'line-width', 3.2);
   paint('area-lv-case', 'line-color', T.mPaper); paint('area-lv-case', 'line-opacity', on ? focus(0.85, st, DIM.frameCase) : 0); paint('area-lv-case', 'line-width', 6.5);

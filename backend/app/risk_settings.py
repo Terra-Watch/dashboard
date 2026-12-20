@@ -27,3 +27,8 @@ def max_age_hours() -> int:
 def ingest_token() -> str | None:
     """RISK_INGEST_TOKEN: the shared secret the daily job sends to POST /api/risk/runs. Unset means the endpoint does not exist."""
     return os.getenv("RISK_INGEST_TOKEN", "").strip() or None
+
+
+def spread_ingest_token() -> str | None:
+    """SPREAD_INGEST_TOKEN: the shared secret the live spread job (fire-spread repo) sends to POST /api/fire-spread/runs. Unset means the endpoint does not exist."""
+    return os.getenv("SPREAD_INGEST_TOKEN", "").strip() or None
