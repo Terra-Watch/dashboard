@@ -2,7 +2,7 @@
    Colours come from src/ui/palette.generated.css (made and verified by scripts/palette.mjs). Nothing here defines a colour by hand.
    The Tailwind colour names below are layout-side aliases of the --c-* variables (Tailwind stays for layout utilities only). */
 
-@font-face { font-family: Atk; src: url('../assets/fonts/AtkinsonHyperlegibleNext-var.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }   /* SIL OFL, licence beside the file */
+@font-face { font-family: Atk; src: url('/src/assets/fonts/AtkinsonHyperlegibleNext-var.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }   /* SIL OFL, licence beside the file */
 
 @theme {
   --color-canvas: var(--c-bar);
