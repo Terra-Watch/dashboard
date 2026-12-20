@@ -87,6 +87,7 @@ export function OutlookPage() {
   // ---- the ground section along the main direction: the band (or burned) skin over the land ----
   const section = useMemo(() => {
     const head = (note: string) => <div className="prof"><div className="prof-h"><b>{tt('forecast.ground_section', 'Ground section')}</b><span className="profS">{note}</span></div></div>;
+    if (run.data && !fire) return head(tt('outlook.section_nofire', 'No fire is ranked, so there is no section to draw'));
     if (!path || !bands.data) return head(tt('outlook.section_wait', 'Drawn when the bands have loaded'));
     const skinAt = (p: SectionPoint): Skin | null => {
       const b = bandAt(bands.data!, p.lon, p.lat);
@@ -96,7 +97,7 @@ export function OutlookPage() {
     const total = legKm(path[0], path[1]);
     const marks: SectionMark[] = [{ type: 'end', label: 'X', km: 0 }, { type: 'det', label: fire ? `${tt('outlook.detected', 'detected')} ${hhmm(fire.first_detection)}` : '', km: 2 }, { type: 'end', label: 'X′', km: total }];
     return <Suspense fallback={null}><GroundSection path={path} samples={240} title={tt('outlook.section_title', 'X–X′ along the main direction')} skinAt={skinAt} marks={marks} /></Suspense>;
-  }, [path, bands.data, burned.data, showBurned, fire?.first_detection]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [path, bands.data, burned.data, showBurned, fire?.first_detection, run.data]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- the reading ----
   const skill = run.data?.skill?.horizons[String(hours)];
@@ -161,7 +162,7 @@ export function OutlookPage() {
       ...(fire ? [{ mark: <svg key="det" className="sw" viewBox="0 0 30 16" aria-hidden="true"><rect x="9.5" y="2.5" width="11" height="11" fill="var(--m-ink)" stroke="var(--c-ink2)" /></svg>, label: tt('outlook.key_detected', 'Detected'), note: hhmm(fire.first_detection) }] : []),
       ...(showBurned ? [{ mark: <Swatch key="burned" kind="burned" />, label: tt('outlook.key_burned', 'Burned'), note: tt('outlook.key_burned_when', '{{h}} h after', { h: hours }) }] : []),
     ],
-    note: fire ? tt('outlook.key_note', 'Not a chance, a time, or an edge the fire stops at.') : tt('outlook.key_norun', 'No run is loaded, so nothing is drawn. This is the key a run uses: a ranking, not a chance or a time.'), defaultOpen: !phone,
+    note: fire ? tt('outlook.key_note', 'Not a chance, a time, or an edge the fire stops at.') : run.data ? tt('outlook.key_nofire', 'No fire is ranked in this run, so nothing is drawn. This is the key used when one is: a ranking, not a chance or a time.') : tt('outlook.key_norun', 'No run is loaded, so nothing is drawn. This is the key a run uses: a ranking, not a chance or a time.'), defaultOpen: !phone,
   };
   const chips = run.data ? (
     <>

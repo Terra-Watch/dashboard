@@ -191,6 +191,8 @@ test.describe('Spread outlook with a live run (control room)', () => {
     await live(page, liveRun([])); await page.goto('/ops/outlook');
     await expect(reading(page)).toContainText('No active fire in your area needs an outlook');
     await expect(reading(page)).toContainText('This is not an all-clear');
+    await expect(page.getByText('No fire is ranked, so there is no section to draw')).toBeVisible();
+    await expect(page.getByText('No run is loaded')).toHaveCount(0);
     await reading(page).getByRole('button', { name: 'Show archived examples' }).click();
     await expect(page.locator('#ctx .chips .replay')).toContainText('REPLAY');
   });

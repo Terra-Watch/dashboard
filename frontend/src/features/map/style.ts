@@ -104,6 +104,7 @@ export const BASE_LAYERS: Layer[] = [
 
 export const STYLE_LAYER_IDS = BASE_LAYERS.map(l => l.id);
 /** Drawn only in 3D: replaced by the `t-` layers on the 2D sheet (G3, L599). */
+const UNSCORED = '#9a9a94';   // a real grey: a darkened tint reads as a heavier forest, not as "no rating"
 const ONLY_3D = new Set(['forest-tint', 'forest-pat', 'contour', 'band-fill', 'band-pat', 'band-edge', 'burned-pat', 'burned-edge', 'start', 'start-edge', 'look-fill', 'town', 'vil', 'word', 'area-lv', 'area-lv-case']);
 const ONLY_2D = new Set(STYLE_LAYER_IDS.filter(id => id.startsWith('t-')));
 const CONTOUR_2D = ['t-ctr-r', 't-ctr-f', 't-ctr-lab', 't-ctr-lab-f'];
@@ -153,7 +154,7 @@ export function styleProps(mode: MapMode, st: StyleState): Prop[] {
   paint('forest-tint', 'fill-opacity', on
     ? focus(['match', ['get', 'level'], 'none', T.fland[1], 'unscored', T.fland[1], 'moderate', lv.moderate[2], 'high', lv.high[2], lv.extreme[2]], st)
     : T.fland[1] * (st.screen === 'around' || st.screen === 'stations' ? 0.9 : 0.8));
-  paint('forest-unscored', 'fill-color', T.town); paint('forest-unscored', 'fill-opacity', on ? 0.35 : 0);
+  paint('forest-unscored', 'fill-color', UNSCORED); paint('forest-unscored', 'fill-opacity', on ? 0.85 : 0);
   paint('forest-pat', 'fill-opacity', on ? focus(['match', ['get', 'level'], 'moderate', lv.moderate[3], 'high', lv.high[3], lv.extreme[3]], st, DIM.hatch) : 0);
   paint('area-lv', 'line-color', lvMatch(0)); paint('area-lv', 'line-opacity', on ? focus(1, st, DIM.frame) : 0); paint('area-lv', 'line-width', 3.2);
   paint('area-lv-case', 'line-color', T.mPaper); paint('area-lv-case', 'line-opacity', on ? focus(0.85, st, DIM.frameCase) : 0); paint('area-lv-case', 'line-width', 6.5);
