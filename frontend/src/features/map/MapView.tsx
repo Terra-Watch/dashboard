@@ -286,8 +286,13 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
     const setup = () => { if (setupCompleted) return; setupCompleted = true; install(map, colors); setReady(true); };
     map.once('load', setup);
     map.once('style.load', setup);
+    // One tile that fails to download is a slow moment, not a dead map: retry the source a few times, and show the banner only while nothing has drawn.
+    let osmTiles = 0, osmRetries = 0;
+    map.on('sourcedata', (event: { sourceId?: string; tile?: unknown }) => { if (event.sourceId === 'osm' && event.tile) { osmTiles++; setFailed(false); } });
     map.on('error', (event: { error?: { message?: string }; sourceId?: string }) => {
-      if (event.sourceId === 'osm' || (!naturalRef.current && /pmtiles|resq-basemap|Failed to fetch/i.test(String(event.error?.message)))) setFailed(true);
+      const osm = event.sourceId === 'osm';
+      if (osm && osmRetries < 3) { osmRetries++; window.setTimeout(() => { try { (map.getSource('osm') as { reload?: () => void } | undefined)?.reload?.(); } catch { /* the map was removed */ } }, 1500 * osmRetries); }
+      if ((osm && osmTiles === 0) || (!naturalRef.current && /pmtiles|resq-basemap|Failed to fetch/i.test(String(event.error?.message)))) setFailed(true);
     });
     map.on('click', (event: ClickEvent & { originalEvent?: { target?: unknown } }) => {
       if ((event.originalEvent?.target as Element | undefined)?.closest?.('[data-map-chip]')) return;  // a title chip has its own click

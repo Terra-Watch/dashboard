@@ -76,6 +76,16 @@ test.describe('Forecast: the control room on a desk', () => {
     await expect(page.locator('#layersPop').getByLabel(/Roads and tracks/)).toBeChecked();
   });
 
+  test('one failed base-map tile after the map has drawn does not raise the "map background could not be loaded" banner', async ({ page }) => {
+    await control(page);
+    await page.goto('/ops/forecast');
+    await expect(region(page)).toBeVisible();
+    await page.waitForFunction(() => { const m = (window as unknown as { __twMap?: { isSourceLoaded(id: string): boolean } }).__twMap; return !!m && m.isSourceLoaded('osm'); });
+    await page.evaluate(() => (window as unknown as { __twMap: { fire(t: string, e: object): void } }).__twMap.fire('error', { sourceId: 'osm', error: new Error('tile read failed') }));
+    await page.waitForTimeout(500);
+    await expect(page.getByText('The map background could not be loaded')).toHaveCount(0);
+  });
+
   test('nothing on screen is a percentage except the four level thresholds, and no raw score appears', async ({ page }) => {
     await control(page);
     await page.goto('/ops/forecast');
