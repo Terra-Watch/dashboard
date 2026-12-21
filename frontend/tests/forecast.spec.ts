@@ -227,13 +227,18 @@ test.describe('Forecast: the control room on a desk', () => {
     await control(page);
     await page.goto('/ops/forecast');
     await levelsPainted(page);
-    await page.waitForTimeout(800);
+    type Idle = { isMoving(): boolean; areTilesLoaded(): boolean };
+    const mapReady = () => page.evaluate(() => { const m = (window as unknown as { __twMap?: Idle }).__twMap; return !!m && !m.isMoving() && m.areTilesLoaded(); });
+    await expect.poll(mapReady, { timeout: 15_000 }).toBe(true);   // wait for the map itself, not a fixed time: a slow runner draws later
     await page.evaluate(([lon, lat]) => (window as unknown as Tw).__twMap.jumpTo({ center: [lon - 0.2, lat - 0.2], zoom: 9, pitch: 0, bearing: 0 }), [top.lon, top.lat]);
-    await page.waitForTimeout(1200);
-    const at = await page.evaluate(([lon, lat]) => (window as unknown as Tw).__twMap.project([lon - 0.2, lat - 0.2]), [top.lon, top.lat]);
+    await page.waitForTimeout(300);   // let the jump start moving before asking whether it has stopped
+    await expect.poll(mapReady, { timeout: 15_000 }).toBe(true);
     const box = (await page.getByTestId('map').boundingBox())!;
-    await page.mouse.click(box.x + at.x, box.y + at.y);
-    await expect(page.getByRole('button', { name: 'All areas' })).toBeVisible();
+    await expect(async () => {   // the area layer can still be loading when the click lands: click again until it opens
+      const at = await page.evaluate(([lon, lat]) => (window as unknown as Tw).__twMap.project([lon - 0.2, lat - 0.2]), [top.lon, top.lat]);
+      await page.mouse.click(box.x + at.x, box.y + at.y);
+      await expect(page.getByRole('button', { name: 'All areas' })).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
   });
 
   test('Escape goes back to all areas and the area\'s row takes focus', async ({ page }) => {
