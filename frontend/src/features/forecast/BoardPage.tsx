@@ -217,7 +217,7 @@ export function BoardPage() {
       <ShellSlots ctx={ctx} chips={chips} meta={stateFilter ? stateName(stateFilter) : undefined} loading={status === 'loading'}
         reading={<Sheet open={open} onOpenChange={setOpen} section={phone ? section : undefined}><Reading contentKey={readingKey}>{readingNode}</Reading></Sheet>} section={section} />
       <MapView label={tt('forecast.map', 'Forecast areas')} className="h-full w-full !border-0" ground={ground} bounds={bounds} fitBoundsKey={`${status}:${stateFilter}:${sel ?? 'all'}:${forecast?.date ?? ''}:${example?.key ?? ''}`}
-        fitCamera={chosen ? AREA_CAMERA : REGION_CAMERA} layerItems={LAYER_ITEMS} mapKey={mapKey} sheetGrid={chosen ? cellBox(chosen.bbox) : null} markers={markers} bannerOn={banner !== null}
+        fitCamera={chosen ? AREA_CAMERA : REGION_CAMERA} layerItems={LAYER_ITEMS} layersOff={['roads']} mapKey={mapKey} sheetGrid={chosen ? cellBox(chosen.bbox) : null} markers={markers} bannerOn={banner !== null}
         onAreaPick={choose} onMapReady={m => { mapRef.current = m as unknown as typeof mapRef.current; }} forcedView={forced} onViewChange={setView} />
       {banner}
       <Toast />

@@ -47,8 +47,9 @@ function readView(fallback?: ViewMode): ViewMode {
   try { const stored = localStorage.getItem(VIEW_KEY); if (stored === '3d' || stored === '2d') return stored; } catch { /* private mode: the default applies */ }
   return fallback ?? (window.matchMedia(PHONE).matches ? '2d' : '3d');
 }
-function readLayers(): StyleState['layers'] {
+function readLayers(off: GroundKey[] = []): StyleState['layers'] {
   const all = defaultState('3d').layers;
+  for (const key of off) all[key] = false;   // this screen's starting choice; a saved choice below still wins
   try { const stored = JSON.parse(localStorage.getItem(LAYERS_KEY) ?? '{}'); for (const key of ALL_LAYERS) if (typeof stored[key] === 'boolean') all[key] = stored[key]; } catch { /* keep the defaults */ }
   return all;
 }
@@ -207,6 +208,8 @@ export type MapViewProps = {
   defaultView?: ViewMode;
   /** The switches in the Layers popover; an empty list hides the button. */
   layerItems?: GroundKey[];
+  /** Layers this screen starts without, until the person switches them on. */
+  layersOff?: GroundKey[];
   /** Switches that belong to the screen, listed first in the Layers popover (the Ops Map's events). */
   extraLayers?: LayerSwitch[];
   /** Small print at the foot of the Layers popover. */
@@ -231,7 +234,7 @@ export type MapViewProps = {
 export type MapMarker = { id: string; lon: number; lat: number; element: HTMLElement; anchor?: 'bottom-left' | 'bottom' | 'center'; /** Lies on the map and turns and tilts with it (the bearing ring). */ flat?: boolean };
 
 /** The one map. MapLibre GL, self-hosted PMTiles basemap and elevation, fonts from this site (no third-party requests). */
-export function MapView({ label, points = [], polygons = [], riskCells = [], selectedId = null, onSelect, onMapClick, bounds, fitBoundsKey, center = [84.5, 21], zoom = 6, className = 'h-[60vh] min-h-80', children, imageOverlay = null, lines, onMapReady, onMapDoubleClick, doubleClickZoom = true, terrainOverlay = null,  detailFromZoom, defaultView, layerItems = ['water', 'roads', 'contours'], extraLayers, layersNote, ground, sheetGrid = null, mapKey = null, onAreaPick, markers, fitCamera, bannerOn = false, forcedView = null, onViewChange }: MapViewProps) {
+export function MapView({ label, points = [], polygons = [], riskCells = [], selectedId = null, onSelect, onMapClick, bounds, fitBoundsKey, center = [84.5, 21], zoom = 6, className = 'h-[60vh] min-h-80', children, imageOverlay = null, lines, onMapReady, onMapDoubleClick, doubleClickZoom = true, terrainOverlay = null,  detailFromZoom, defaultView, layerItems = ['water', 'roads', 'contours'], layersOff, extraLayers, layersNote, ground, sheetGrid = null, mapKey = null, onAreaPick, markers, fitCamera, bannerOn = false, forcedView = null, onViewChange }: MapViewProps) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -242,7 +245,7 @@ export function MapView({ label, points = [], polygons = [], riskCells = [], sel
   /** Counts overlay rebuilds; every effect that fills the map depends on it so data is put back after a restyle. */
   const [epoch, setEpoch] = useState(0);
   const [view, setViewState] = useState<ViewMode>(() => readView(defaultView));
-  const [layers, setLayers] = useState(readLayers);
+  const [layers, setLayers] = useState(() => readLayers(layersOff));
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const natural = true;   // shortcut: the natural map is the only map now; the flag stays so the many `natural &&` guards below need no rewrite
   const naturalRef = useRef(natural); naturalRef.current = natural;

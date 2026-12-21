@@ -62,6 +62,20 @@ test.describe('Forecast: the control room on a desk', () => {
     await page.screenshot(shot('forecast-desk-2d'));
   });
 
+  test('roads and tracks start switched off here, and a saved choice to show them wins', async ({ page }) => {
+    await control(page);
+    await page.goto('/ops/forecast');
+    await expect(region(page)).toBeVisible();
+    await page.locator('.mtools button[aria-controls="layersPop"]').click();
+    await expect(page.locator('#layersPop').getByLabel(/Roads and tracks/)).not.toBeChecked();
+    await expect(page.locator('#layersPop').getByLabel(/Rivers and lakes/)).toBeChecked();
+    await page.locator('#layersPop').getByLabel(/Roads and tracks/).check();
+    await page.reload();
+    await expect(region(page)).toBeVisible();
+    await page.locator('.mtools button[aria-controls="layersPop"]').click();
+    await expect(page.locator('#layersPop').getByLabel(/Roads and tracks/)).toBeChecked();
+  });
+
   test('nothing on screen is a percentage except the four level thresholds, and no raw score appears', async ({ page }) => {
     await control(page);
     await page.goto('/ops/forecast');
