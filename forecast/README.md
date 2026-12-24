@@ -1,12 +1,12 @@
-# Forecast and hotspot jobs (cloud)
+# Forecast and hotspot jobs
 
-Two jobs fill the product. Both run in GitHub Actions; they post to the backend with the shared ingest secret.
+Two jobs fill the app. Both run in GitHub Actions and post to the backend with a shared secret. (The live spread outlook is a third job, in [fire-spread-model](https://github.com/Terra-Watch/fire-spread-model).)
 
 1. **Daily forecast** (`daily-forecast.yml`). Scores every forest cell for tomorrow once a day (mean of five XGBoost seeds), loads the cell run into the dashboard database (`forecast_runs`, `cell_scores`, read through `/api/risk/status`), then turns the scores into the **area forecast** the product shows: calibrated chances, 0.5 degree areas, levels, what is usual for the week and the places to look (`area_forecast.py`, `area_forecast_job.py`, `post_area_forecast.py`). The area forecast is posted to `POST /api/area-forecast/runs`. The calibration and the areas come from `wildfire-ignition-forecasting/results/forecast_levels.json` and `named_places.parquet` (written by `scripts/13_forecast_levels.py` and `14_named_places.py` there). `verify_forecasts.py` scores each finished day against what the satellite then saw, and that record is shown on the forecast board.
-2. **Hotspots** (`hotspots.yml`, every 3 hours). Ingests FIRMS detections (`post_hotspots.py`) and sorts each into a group (`detection_groups.py`, `post_hotspot_quality.py`): likely, unconfirmed, known heat source, outside forest. The groups go to `POST /api/feeds/hotspots/quality`. Nothing is deleted. Active fires on the dashboard are built from these detections.
+2. **Hotspots** (`hotspots.yml`, every 15 minutes). Ingests FIRMS detections (`post_hotspots.py`) and sorts each into a group (`detection_groups.py`, `post_hotspot_quality.py`): likely, unconfirmed, known heat source, outside forest. The groups go to `POST /api/feeds/hotspots/quality`. Nothing is deleted. Active fires on the dashboard are built from these detections.
 
 ```
-.github/workflows/daily-forecast.yml   11:40 UTC every day, or run by hand (Actions > daily-forecast > Run workflow)
+.github/workflows/daily-forecast.yml   11:40 UTC every day, repeated at 14:40 and 17:40 if GitHub dropped the run; or by hand (Actions > daily-forecast > Run workflow)
 forecast/live/run_daily.py             the whole run; exit code 0 only if the run was imported
 forecast/live/*.py                     fire history, weather, GFS block, features, scoring, verification
 forecast/live/vendor/                  the dataset feature code the model was trained with (copied, do not edit)
@@ -28,7 +28,6 @@ A run that still fails exits non-zero, so GitHub emails the repository's watcher
    ```
    (`init_detection_store.py` and `make_bundle.py` in `wildfire-ignition-forecasting/scripts/live/` build those files from the dataset and the finished study runs. `quality/` holds `classifier_v2.joblib`, `hide.json` and `industrial_sources.geojsonseq` from `terrawatch-datasets/audit/false_detections/`.)
 3. Run the workflow once by hand and check the map's status line.
-4. Then switch off the backup run on the Mac: `launchctl bootout gui/$(id -u)/com.terrawatch.dailyforecast`.
 
 ## Local run
 
