@@ -7,7 +7,7 @@
 <table>
 <tr>
 <td width="25%" valign="top"><h3>Every day</h3>a new forecast for Tamil Nadu and Karnataka</td>
-<td width="25%" valign="top"><h3>Every 15 minutes</h3>new satellite detections, sorted by how likely they are to be a real fire</td>
+<td width="25%" valign="top"><h3>Several times a day</h3>new satellite detections, sorted by how likely they are to be a real fire</td>
 <td width="25%" valign="top"><h3>Offline</h3>the ranger's pages keep working without a connection</td>
 <td width="25%" valign="top"><h3>A person decides</h3>no model verifies a fire, assigns a crew or sends a warning</td>
 </tr>
@@ -54,7 +54,7 @@ There is one sign-in for four roles: ranger, control room, admin and citizen. Th
 
 ```mermaid
 flowchart LR
-  FIRMS["Satellite detections"] --> H["hotspots.yml<br/>every 15 min"] --> API
+  FIRMS["Satellite detections"] --> H["hotspots.yml<br/>several times a day"] --> API
   FIRMS --> D["daily-forecast.yml<br/>11:40 UTC"] --> API
   WX["Weather and weather forecast"] --> D
   SP["fire-spread-model<br/>live-outlook.yml, twice a day"] --> API
@@ -64,6 +64,7 @@ flowchart LR
 
 - The daily forecast covers Tamil Nadu and Karnataka (`FORECAST_STATES`). GitHub sometimes drops scheduled runs, so the job repeats at 14:40 and 17:40 UTC and skips a day that is already loaded. The pages say "stale" when the newest forecast is old.
 - The live spread outlook covers the same two states. It started on 21 December 2026 and no fire has qualified yet, so it has not been tested on a live one.
+- The detection job is set to every 15 minutes, but GitHub delays or drops most runs: from 20 to 24 December 2026 they were 3 to 10 hours apart.
 - Every satellite detection is kept. The sorting changes the order, and one that has not been scored yet is shown as unconfirmed.
 - Six archived scenes of 2025 are shipped with the code for demonstration, with what the forecast got right and wrong: Karnataka 5 February, Uttarakhand 18 February, Assam 4 March, Odisha 10 March, Tamil Nadu 10 March and Chhattisgarh 24 April.
 
