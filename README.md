@@ -1,16 +1,37 @@
-# TerraWatch dashboard
+![TerraWatch. One screen from forecast to field: the forecast page beside the spread outlook on a phone](docs/readme/banner.jpg)
 
-The web app of [TerraWatch](https://github.com/Terra-Watch). Rangers and control rooms use it to see where forest fires are likely tomorrow, which fires are burning now, and which ground around them to check first.
+**The web app of [TerraWatch](https://github.com/Terra-Watch).** A ranger or a control room opens it to answer three questions: where are fires likely tomorrow, what is burning now, and which ground should we check first?
 
-[Live site](https://terra-watch-tawny.vercel.app) · [Product rules](docs/PRODUCT_RULES.md) · [Architecture](docs/ARCHITECTURE.md) · [Where is it](docs/WHERE_IS_IT.md)
+[**Open the live site**](https://terra-watch-tawny.vercel.app) · [Run it locally](#run-locally) · [Architecture](docs/ARCHITECTURE.md) · [Product rules](docs/PRODUCT_RULES.md) · [Where is it](docs/WHERE_IS_IT.md)
+
+<table>
+<tr>
+<td width="25%" valign="top"><h3>Every day</h3>a new forecast for Tamil Nadu and Karnataka</td>
+<td width="25%" valign="top"><h3>Every 15 minutes</h3>new satellite detections, sorted by how likely they are to be a real fire</td>
+<td width="25%" valign="top"><h3>Offline</h3>the ranger's pages keep working without a connection</td>
+<td width="25%" valign="top"><h3>A person decides</h3>no model verifies a fire, assigns a crew or sends a warning</td>
+</tr>
+</table>
+
+## From a level to a place to look
 
 ![An area of Karnataka rated Extreme on 5 February 2025, with five places to look](docs/readme/forecast-area.jpg)
 
-*One area of Karnataka on an archived day, 5 February 2025: what the level means, what to do, and five places to look. The section under the map follows the ground through those places.*
+*An archived day, 5 February 2025. "Extreme" alone does not help a ranger, so the page says what the level means, what to do, and names five places to look. The section under the map follows the ground through them.*
 
-There is one sign-in for four roles: ranger, control room, admin and citizen. The pages are in English, and the ranger's pages keep working without a connection.
+## When the outlook works, and when it does not
 
-One rule holds everywhere: the software suggests and a person decides. No model verifies a fire, assigns a crew or sends a warning.
+![The outlook for a fire near Dorakottalu, Andhra Pradesh](docs/readme/spread-andhra.jpg)
+
+![The outlook for a fire near Chhulpani, Odisha, with the much larger burned area hatched](docs/readme/spread-odisha-miss.jpg)
+
+*Two archived fires. Near Dorakottalu, Andhra Pradesh, the top band held 95% of what burned. Near Chhulpani, Odisha, 37.5 km² burned and the band of 7.8 km² held only 16% of it.*
+
+Over 244 test fires the top band held a median 75% of the burned ground, and the nearest ground of the same size held 50%. The page says that the bands are a ranking, and "What burned" shows how each archived fire turned out.
+
+## In a ranger's hand
+
+<img src="docs/readme/phone-forecast.jpg" alt="The forecast on a phone: an area of Odisha rated Extreme" width="280"> <img src="docs/readme/phone-spread.jpg" alt="The spread outlook on a phone: more likely toward the north" width="280">
 
 ## The pages
 
@@ -26,19 +47,8 @@ One rule holds everywhere: the software suggests and a person decides. No model 
 
 Citizens can send a report with a place, a time and photos, and read official notices. A notice needs two people: one writes it and another approves it.
 
-### The outlook, when it works and when it does not
 
-![The outlook for a fire near Dorakottalu, Andhra Pradesh](docs/readme/spread-andhra.jpg)
-
-![The outlook for a fire near Chhulpani, Odisha, with the much larger burned area hatched](docs/readme/spread-odisha-miss.jpg)
-
-*Two archived fires. Near Dorakottalu, Andhra Pradesh, the top band held 95% of what burned. Near Chhulpani, Odisha, 37.5 km² burned and the band of 7.8 km² held only 16% of it.*
-
-Over 244 test fires the top band held a median 75% of the burned ground, and the nearest ground of the same size held 50%. The page says that the bands are a ranking, and "What burned" shows how each archived fire turned out.
-
-### On a phone
-
-<img src="docs/readme/phone-forecast.jpg" alt="The forecast on a phone: an area of Odisha rated Extreme" width="280"> <img src="docs/readme/phone-spread.jpg" alt="The spread outlook on a phone: more likely toward the north" width="280">
+There is one sign-in for four roles: ranger, control room, admin and citizen. The pages are in English.
 
 ## Where the data comes from
 
@@ -58,18 +68,6 @@ flowchart LR
 - Six archived scenes of 2025 are shipped with the code for demonstration, with what the forecast got right and wrong: Karnataka 5 February, Uttarakhand 18 February, Assam 4 March, Odisha 10 March, Tamil Nadu 10 March and Chhattisgarh 24 April.
 
 The jobs are described in [`forecast/README.md`](forecast/README.md).
-
-## Where the code is
-
-| Part | Backend (`backend/app/`) | Frontend (`frontend/src/features/`) |
-|---|---|---|
-| Forecast | `routers/area_forecast.py` | `forecast/` |
-| Spread outlook | `routers/fire_spread.py` | `outlook/` |
-| Fires | `routers/active_fires.py`, `services/active_fires.py`, `services/hotspot_quality.py` | `fires/` |
-| Stations | `routers_ext/stations.py`, `services/station_rules.py` | `stations/` |
-| Checks and field work | `routers/operations.py`, `routers/workflow.py` | `ops/`, `field/` |
-| Notices | `routers_ext/notices.py` | `ops/`, `citizen/` |
-| Citizen reports | `routers/citizen.py`, `routers/community.py` | `citizen/`, `community/` |
 
 ## Run locally
 
@@ -116,6 +114,18 @@ It creates a Citizen, a Ranger and a Control Room account. Everyone signs in at 
 - Tables are created by `backend/app/schemas_ext/`; each module is idempotent and runs at start.
 
 </details>
+
+## Where the code is
+
+| Part | Backend (`backend/app/`) | Frontend (`frontend/src/features/`) |
+|---|---|---|
+| Forecast | `routers/area_forecast.py` | `forecast/` |
+| Spread outlook | `routers/fire_spread.py` | `outlook/` |
+| Fires | `routers/active_fires.py`, `services/active_fires.py`, `services/hotspot_quality.py` | `fires/` |
+| Stations | `routers_ext/stations.py`, `services/station_rules.py` | `stations/` |
+| Checks and field work | `routers/operations.py`, `routers/workflow.py` | `ops/`, `field/` |
+| Notices | `routers_ext/notices.py` | `ops/`, `citizen/` |
+| Citizen reports | `routers/citizen.py`, `routers/community.py` | `citizen/`, `community/` |
 
 ## Tests
 
